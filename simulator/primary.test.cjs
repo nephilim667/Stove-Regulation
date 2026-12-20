@@ -397,3 +397,110 @@ test('Sortie conforme à 0 W, commande toujours en attente', () => {
     assert.equal(p.relay_power_w, 0);
     assert.equal(b.inspect('relayCommandPending'), true);
 });
+
+// B5.3.5.3.10.5.4.6.16 — Séries d'observations après dépassement RPC.
+for (const target of [true, false]) {
+    for (const on of [true, false]) {
+        test('Série de lectures, consigne ' + target + ' et sortie initiale ' + on, () => {
+            const b = pendingTarget(target);
+            const first = b.step({ on }, 30000);
+            checkObservation(first, target === on ? 'MATCH' : 'MISMATCH');
+            assert.equal(first.relay_overdue_count, 1);
+            assert.equal(b.step({ on }).relay_overdue_count, 2);
+            assert.equal(b.step({ on }).relay_overdue_count, 3);
+            assert.equal(b.step({ on: !on }).relay_overdue_count, 1);
+            assert.equal(b.step({ on }).relay_overdue_count, 1);
+            assert.equal(b.inspect('relayCommandPending'), true);
+            assert.deepEqual(targets(b), target ? [true] : [true, false]);
+        });
+    }
+}
+
+for (const [label, sample, next] of [
+    ['lecture RPC en échec', lost, 1],
+    ['relais absent', { relay: null }, 1],
+    ['sortie absente', { relay: {} }, 1],
+    ['défaut matériel mémorisé', fault, 0]
+]) {
+    test('Interruption de série / ' + label, () => {
+        const b = runningRequest();
+        assert.equal(b.step({}, 30000).relay_overdue_count, 1);
+        assert.equal(b.step(sample).relay_overdue_count, 0);
+        assert.equal(b.step().relay_overdue_count, next);
+    });
+}
+
+test('Lecture commencée avant le seuil, première observation différée', () => {
+    const b = runningRequest();
+    b.begin(29999);
+    b.advance(2);
+    assert.equal(b.respond().relay_overdue_count, 0);
+    assert.equal(b.step().relay_overdue_count, 1);
+});
+
+test('Cycle manquant, puis réponse obsolète ignorée', () => {
+    const b = runningRequest();
+    assert.equal(b.step({}, 30000).relay_overdue_count, 1);
+    b.begin();
+    b.begin();
+    assert.equal(b.respond({}, 1).relay_overdue_count, 1);
+    assert.equal(b.respond(), undefined);
+    assert.equal(b.step().relay_overdue_count, 2);
+});
+
+test('Une lecture du cycle précédent interrompt la série', () => {
+    const b = runningRequest();
+    assert.equal(b.step({}, 30000).relay_overdue_count, 1);
+    b.begin();
+    b.begin();
+    assert.equal(b.respond().relay_overdue_count, 0);
+    assert.equal(b.respond().relay_overdue_count, 1);
+});
+
+test('Reconstruire le monitoring ne compte pas une nouvelle lecture', () => {
+    const b = runningRequest();
+    assert.equal(b.step({}, 30000).relay_overdue_count, 1);
+    for (let i = 0; i < 5; i++) {
+        const p = b.inspect('buildMonitoring("OK", 0, 0, relayCommandSequence)');
+        assert.equal(p.relay_overdue_count, 1);
+    }
+    assert.equal(b.step().relay_overdue_count, 2);
+});
+
+test('Nouvelle commande, nouvelle série indépendante du retour précédent', () => {
+    const b = runningRequest();
+    assert.equal(b.step({}, 30000).relay_overdue_count, 1);
+    b.send({ isRunning: false });
+    assert.equal(b.inspect('overdueObservationCount'), 0);
+    assert.equal(b.step({}, 30000).relay_overdue_count, 1);
+    b.commands[0].reply(-2);
+    assert.equal(b.step().relay_overdue_count, 2);
+});
+
+test('Compteur inactif avant 30 secondes', () => {
+    assert.equal(runningRequest().step({}, 29999).relay_overdue_count, null);
+});
+
+for (const code of [0, -9]) {
+    test('Fin de série après réponse tardive, code ' + code, () => {
+        const b = runningRequest();
+        assert.equal(b.step({}, 30000).relay_overdue_count, 1);
+        b.commands[0].reply(code);
+        assert.equal(b.inspect('overdueObservationCount'), 0);
+        assert.equal(b.step().relay_overdue_count, null);
+    });
+}
+
+test('Une température invalide laisse la série électrique exploitable', () => {
+    const b = runningRequest();
+    assert.equal(b.step({}, 30000).relay_overdue_count, 1);
+    assert.equal(b.step({ inlet: null }).relay_overdue_count, 2);
+});
+
+test('Sortie ON maintenue malgré une puissance qui tombe à zéro', () => {
+    const b = runningRequest();
+    assert.equal(b.step({ on: true }, 30000).relay_overdue_count, 1);
+    const p = b.step({ on: true, power: 0 });
+    assert.equal(p.relay_overdue_count, 2);
+    assert.equal(p.relay_power_w, 0);
+});
