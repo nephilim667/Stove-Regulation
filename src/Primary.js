@@ -933,14 +933,27 @@ function getRelayReadStatus() {
     return "CURRENT";
 }
 
+// --- DURÉE DE LA TRANSACTION RPC EN COURS ---
+function getRelayPendingMs() {
+    return relayCommandPending ? Shelly.getUptimeMs() - relayCommandTimestamp : null;
+}
+
+// --- DÉPASSEMENT DU DÉLAI DE RÉPONSE RPC ---
+function isRelayCommandOverdue(pendingMs) {
+    if (typeof pendingMs === "undefined") pendingMs = getRelayPendingMs();
+    return pendingMs !== null && pendingMs >= 30000;
+}
+
 // --- DIAGNOSTIC DES URGENCES MANUELLES ET THERMIQUES ---
-function getEmergencyDiagnostic(active) {
+function getEmergencyDiagnostic(active, pendingMs) {
     // Aucune demande d'urgence
     if (!active) return "INACTIVE";
     // Défaut matériel mémorisé et non levé
     if (relayDeviceError !== null) return "DEVICE_ERROR";
     // Échec de la dernière commande
     if (relayCommandError) return "COMMAND_ERROR";
+    // Commande toujours en attente au-delà du délai
+    if (isRelayCommandOverdue(pendingMs)) return "COMMAND_OVERDUE";
     // Observation indisponible
     if (relayObserved === null) return "UNKNOWN";
     // Attente d'une observation actualisée
@@ -963,12 +976,12 @@ function hasActiveEmergency() {
 }
 
 // --- QUALIFICATION DE LA SITUATION DE CIRCULATION PRIORITAIRE ---
-function getPriorityRelayCase() {
+function getPriorityRelayCase(pendingMs) {
     // Observation issue d'un cycle antérieur
     if (relayReadCycle !== loopCounter) return "WAIT_READ";
 
     // Réutilisation du diagnostic électrique existant
-    let diag = getEmergencyDiagnostic(true);
+    let diag = getEmergencyDiagnostic(true, pendingMs);
 
     // Relais observé à l'arrêt
     if (diag === "RELAY_OFF") return isRunning ? "REGULATION_ON_RELAY_OFF" : "REGULATION_OFF_RELAY_OFF";
@@ -1025,7 +1038,7 @@ function observeEmergencyRetry(readCycle, powerW) {
 // --- CONSTRUCTION DU MONITORING ---
 function buildMonitoring(status, powerW, criticalOutletRaw) {
     let valid = relayObserved !== null;
-    let pendingMs = relayCommandPending ? Shelly.getUptimeMs() - relayCommandTimestamp : null;
+    let pendingMs = getRelayPendingMs();
     let priority = requiresPriorityCirculation();
     return {
         packet_id: currentPacketId,
@@ -1044,15 +1057,15 @@ function buildMonitoring(status, powerW, criticalOutletRaw) {
         critical_outlet_raw: criticalOutletRaw,                     //*
         critical_outlet_active: criticalOutletActive ? 1 : 0,       //*
         priority_circulation_requested: priority ? 1 : 0,        //*
-        priority_relay_case: priority ? getPriorityRelayCase() : null, //*
+        priority_relay_case: priority ? getPriorityRelayCase(pendingMs) : null, //*
         water_in_raw: null,                                         //*
         thermal_window_ready: 0,                                    //*
         acquisition_fault: acquisitionFault ? 1 : 0,                //*
         emergency_active: hasActiveEmergency() ? 1 : 0,             //*
         running: isRunning ? 1 : 0,
         manualEmergency: isManualEmergency ? 1 : 0,
-        manual_emergency_diag: getEmergencyDiagnostic(isManualEmergency), //*
-        thermal_emergency_diag: status === "OK" ? getEmergencyDiagnostic(isEmergency || criticalOutletActive) : null, //*
+        manual_emergency_diag: getEmergencyDiagnostic(isManualEmergency, pendingMs), //*
+        thermal_emergency_diag: status === "OK" ? getEmergencyDiagnostic(isEmergency || criticalOutletActive, pendingMs) : null, //*
         emergency_temp: null,                                       //*
         emergency_delta: null,                                      //*
         delta_threshold_reached: null,                              //*
