@@ -1241,7 +1241,7 @@ function mainLoop() {
         // --- LOGIQUE DE DÉCISION ---
 
         // 0. SÉCURITÉ / URGENCE (PRIORITÉ ABSOLUE)
-        if (!isRunning && requiresPriorityCirculation() && getPriorityRelayCase() === "REGULATION_OFF_RELAY_ON" && powerDiagnostic === "POWER_DETECTED" && powerFaultActive === null) {
+        if (!isRunning && requiresPriorityCirculation() && getPriorityRelayCase() === "REGULATION_OFF_RELAY_ON") {
             // Reprise logique sans nouvelle commande physique
             startRegulation();
             smartLog("Priorité : reprise logique, relais déjà ON");
