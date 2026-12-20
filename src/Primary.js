@@ -158,6 +158,7 @@ let relaySource = null;
 let relayErrors = null;
 let relayDeviceError = null;
 let relayMatchedSequence = -1;
+let overdueObservationCount = 0;
 
 // --- RÉCONCILIATION DES URGENCES ---
 let emergencyRetryUsed = false;
@@ -414,12 +415,13 @@ function smartLog(msg, packetId) {
 }
 
 // --- ENREGISTREMENT DE L'ÉTAT OBSERVÉ DU RELAIS ---
-function recordRelayRead(cycle, sequence, component, powerW) {
+function recordRelayRead(cycle, sequence, component, powerW, overdueReadSequence) {
     // Ignorer les lectures obsolètes
     if (cycle <= relayReadCycle) return false;
 
     // Mémorisation de l'observation précédente
     let previousOutput = relayObserved;
+    let consecutive = cycle === relayReadCycle + 1;
 
     // Vérification de la comparabilité des observations
     let comparable = previousOutput !== null && cycle === relayReadCycle + 1 && sequence === relayReadSequence &&
@@ -462,6 +464,13 @@ function recordRelayRead(cycle, sequence, component, powerW) {
     // Mémorisation des erreurs matérielles observées
     if (relayErrors && relayErrors.length > 0)
         retryDeviceErrorSeen = true;
+
+    // Série d'observations électriques après dépassement du délai RPC
+    let observation = relayCommandPending ? getOverdueRelayObservation(overdueReadSequence) : null;
+    if (observation === "MATCH" || observation === "MISMATCH")
+        overdueObservationCount = consecutive && relayObserved === previousOutput ? overdueObservationCount + 1 : 1;
+    else
+        overdueObservationCount = 0;
 
     // Mémorisation d'une observation conforme
     if (sequence === relayCommandSequence && !relayCommandError && relayObserved !== null && relayObserved === relayCommandTarget)
@@ -596,6 +605,7 @@ function onRelayCommandResult(result, errorCode, errorMessage, sequence) {
 
     // Fin de la transaction RPC
     relayCommandPending = false;
+    overdueObservationCount = 0;
 
     // Enregistrement du résultat
     relayCommandErrorCode = errorCode;
@@ -615,6 +625,7 @@ function sendRelayCommand(target) {
     relayCommandTarget = target;
     relayCommandTimestamp = Shelly.getUptimeMs();
     relayCommandPending = true;
+    overdueObservationCount = 0;
 
     // Réinitialisation du résultat de la transaction précédente
     relayCommandError = false;
@@ -1090,6 +1101,7 @@ function buildMonitoring(status, powerW, criticalOutletRaw, overdueReadSequence)
         relay_command_pending_ms: pendingMs,                         //*
         relay_command_overdue: overdue ? 1 : 0,                     //*
         relay_overdue_observation: overdue ? getOverdueRelayObservation(overdueReadSequence) : null, //*
+        relay_overdue_count: overdue ? overdueObservationCount : null, //*
         retry_simulated: emergencyRetryUsed ? 1 : 0,                //*
         retry_device_error_seen: retryDeviceErrorSeen ? 1 : 0,      //*
         relay_valid: valid ? 1 : 0,                                 //*
@@ -1171,7 +1183,7 @@ function mainLoop() {
 		// Vérification du résultat RPC
 		if (errorCode !== 0 || !result) {
             enterAcquisitionFault();
-            recordRelayRead(readCycle, readSequence, null, null);
+            recordRelayRead(readCycle, readSequence, null, null, overdueReadSequence);
             publishMonitoring(buildMonitoring("RPC_ERROR", null, null, overdueReadSequence));
             smartLog("Erreur Shelly.GetStatus : " + errorCode);
             return;
@@ -1191,7 +1203,7 @@ function mainLoop() {
         let relayPowerW = relayComponent && isValidNumber(relayComponent.apower) ? relayComponent.apower : null;
 		
 		// Enregistrement de l'observation pour réconciliation
-        let relayTransition = recordRelayRead(readCycle, readSequence, relayComponent, relayPowerW);
+        let relayTransition = recordRelayRead(readCycle, readSequence, relayComponent, relayPowerW, overdueReadSequence);
         
         // Journalisation de l'observation du relais
         logRelayObservation();
