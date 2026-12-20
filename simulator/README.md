@@ -1,6 +1,6 @@
 # Banc de simulation du primaire
 
-Le banc exécute [Primary v2.1.3.js](../Primary%20v2.1.3.js) directement depuis le dépôt dans un contexte Node.js neuf par scénario. Le fichier testé reste intact. Utiliser Node.js 24 et lancer depuis la racine du dépôt, sans installation de paquets.
+Le banc exécute [src/Primary.js](../src/Primary.js) directement depuis le dépôt dans un contexte Node.js neuf par scénario. Le fichier testé reste intact. Utiliser Node.js 24 et lancer depuis la racine du dépôt, sans installation de paquets.
 
 ```sh
 node --test simulator/primary.test.cjs

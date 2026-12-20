@@ -23,9 +23,9 @@ Chaque module exécute son propre script. Les modules échangent des états sur 
 
 | Script | Responsabilité |
 | --- | --- |
-| [Primary v2.1.3.js](./Primary%20v2.1.3.js) | Mesurer le départ, le retour et le corps du poêle. Décider de la circulation primaire, suivre l’extinction et surveiller le relais et la puissance consommée. |
-| [V3V v2.1.3.js](./V3V%20v2.1.3.js) | Régler le mélange entre la recirculation locale et le circuit du ballon. Lire le palier d’extinction du primaire et adapter l’ouverture de la vanne. |
-| [Secondary v2.1.2.js](./Secondary%20v2.1.2.js) | Piloter la distribution vers les radiateurs selon les températures du ballon et l’état du primaire. |
+| [Primary.js](./src/Primary.js) | Mesurer le départ, le retour et le corps du poêle. Décider de la circulation primaire, suivre l’extinction et surveiller le relais et la puissance consommée. |
+| [V3V.js](./src/V3V.js) | Régler le mélange entre la recirculation locale et le circuit du ballon. Lire le palier d’extinction du primaire et adapter l’ouverture de la vanne. |
+| [Secondary.js](./src/Secondary.js) | Piloter la distribution vers les radiateurs selon les températures du ballon et l’état du primaire. |
 
 Le schéma représente le trajet de la chaleur et le rôle de la vanne. Les liaisons électriques et les organes de sécurité sont omis.
 
@@ -96,6 +96,20 @@ Le banc Node.js a exécuté le script du commit `4f0b752` avec des appels Shelly
 | Même essai avec un retour à 81 °C | Le primaire demande la marche au premier cycle. |
 
 **La finalité** est de récupérer la chaleur utile de chaque flambée, d’éviter les redémarrages injustifiés et de pouvoir expliquer chaque décision à partir des mesures enregistrées. Les gains énergétiques restent à quantifier sur des périodes comparables.
+
+## Organisation du dépôt
+
+Les scripts dans [src/](./src/) gardent un nom stable. Chaque script indique sa version dans `SCRIPT_VERSION`. Pour retrouver la révision exacte utilisée lors d’un essai, relever aussi le SHA du commit.
+
+| Dossier | Contenu |
+| --- | --- |
+| [src/](./src/) | Sources commentées du primaire, de la vanne trois voies et du secondaire |
+| [simulator/](./simulator/) | Banc Node.js, tests et scénarios exploratoires du primaire |
+| [tools/](./tools/) | Emplacement prévu pour les outils Python de compactage et de vérification |
+| [dist/](./dist/) | Destination prévue pour les scripts compactés et versionnés |
+| [Documentations/](./Documentations/) | Diagrammes et documents techniques |
+| [Archives/](./Archives/) | Instantanés historiques |
+| [.github/workflows/](./.github/workflows/) | Contrôle de syntaxe des trois scripts et simulation du primaire |
 
 ## Suivi des sources
 

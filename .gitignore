@@ -1,0 +1,13 @@
+# Sorties locales du compacteur
+/dist/*.min.js
+
+# Environnements Python et caches
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+
+# Dépendances locales et couverture de tests
+node_modules/
+coverage/

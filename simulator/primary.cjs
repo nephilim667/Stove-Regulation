@@ -4,7 +4,7 @@ const { readFileSync } = require('node:fs');
 const { join } = require('node:path');
 const vm = require('node:vm');
 
-const filename = join(__dirname, '..', 'Primary v2.1.3.js');
+const filename = join(__dirname, '..', 'src', 'Primary.js');
 const script = new vm.Script(readFileSync(filename, 'utf8'), { filename });
 
 // Une instance par scénario. Le temps, les lectures et les acquittements sont indépendants.

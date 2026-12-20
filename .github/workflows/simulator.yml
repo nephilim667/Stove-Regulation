@@ -20,6 +20,11 @@ jobs:
         with:
           node-version: '24'
           package-manager-cache: false
+      - name: Vérifier la syntaxe des trois scripts Shelly
+        run: |
+          node --check src/Primary.js
+          node --check src/V3V.js
+          node --check src/Secondary.js
       - name: Tests de non-régression
         run: node --test simulator/primary.test.cjs
       - name: Scénarios ouverts sans verdict
