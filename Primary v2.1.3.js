@@ -155,7 +155,7 @@ let relayReadCycle = 0;
 let relayReadSequence = -1;
 let relayObserved = null;
 let relaySource = null;
-let relayErrors = null;
+let relayDeviceError = null;
 let relayMatchedSequence = -1;
 
 // --- RÉCONCILIATION DES URGENCES ---
@@ -453,6 +453,11 @@ function recordRelayRead(cycle, sequence, component, powerW) {
     relaySource = component && typeof component.source === "string" ? component.source : null;
     // Erreurs signalées par le composant physique
     relayErrors = component ? (component.errors || []) : null;
+    // Conservation du dernier défaut jusqu'à une lecture actuelle sans erreur
+    if (relayErrors && relayErrors.length > 0)
+        relayDeviceError = relayErrors[0];
+    else if (getRelayReadStatus() === "CURRENT" && (typeof component.errors === "undefined" || JSON.stringify(component.errors) === "[]"))
+        relayDeviceError = null;
     // Mémorisation des erreurs matérielles observées
     if (relayErrors && relayErrors.length > 0)
         retryDeviceErrorSeen = true;
@@ -1052,6 +1057,7 @@ function buildMonitoring(status, powerW, criticalOutletRaw) {
         relay: valid ? (relayObserved ? 1 : 0) : null,
         relay_source: relaySource,                                  //*
         relay_errors: relayErrors,                                  //*
+        relay_device_error: relayDeviceError,                       //*
         relay_read_status: getRelayReadStatus(),                    //*
         retry_simulated: emergencyRetryUsed ? 1 : 0,                //*
         retry_device_error_seen: retryDeviceErrorSeen ? 1 : 0,      //*
