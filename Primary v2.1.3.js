@@ -616,6 +616,10 @@ function sendRelayCommand(target) {
     relayCommandTimestamp = Date.now();
     relayCommandPending = true;
 
+    // Réinitialisation du résultat de la transaction précédente
+    relayCommandError = false;
+    relayCommandErrorCode = 0;
+
     // Émission RPC avec identification de la transaction
     Shelly.call("Switch.Set", { id: CONFIG.CirculatorRelayId, on: target }, onRelayCommandResult, relayCommandSequence);
 }
