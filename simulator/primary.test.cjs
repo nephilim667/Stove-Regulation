@@ -597,3 +597,50 @@ test('La durée inclut le délai de retour de la seconde lecture', () => {
     b.advance(4500);
     checkSpan(b.respond(), 2, 14500);
 });
+
+// B5.3.5.3.10.5.4.6.18 — Continuité temporelle des observations électriques.
+for (const on of [true, false]) {
+    for (const gap of [19999, 20000, 20001, 60000]) {
+        test('Intervalle de ' + gap + ' ms, série ' + (on ? 'MATCH' : 'MISMATCH'), () => {
+            const b = runningRequest();
+            checkSpan(b.step({ on }, 30000), 1, 0);
+            const p = b.step({ on }, gap);
+            checkObservation(p, on ? 'MATCH' : 'MISMATCH');
+            if (gap <= 20000) checkSpan(p, 2, gap);
+            else checkSpan(p, 1, 0);
+            assert.deepEqual(targets(b), [true]);
+            assert.equal(b.inspect('relayCommandPending'), true);
+        });
+    }
+}
+
+test('Nouvelle série après une minute sans réponse puis retour au rythme normal', () => {
+    const b = runningRequest();
+    b.step({}, 30000);
+    checkSpan(b.step({}, 60000), 1, 0);
+    checkSpan(b.step(), 2, 10000);
+});
+
+test('Le délai de réponse peut rompre la continuité malgré deux cycles consécutifs', () => {
+    const b = runningRequest();
+    b.step({}, 30000);
+    b.begin();
+    b.advance(10001);
+    checkSpan(b.respond(), 1, 0);
+});
+
+test('La limite suit la période de contrôle configurée', () => {
+    const b = runningRequest();
+    // Injection locale pour isoler le calcul de la limite du mécanisme de configuration.
+    b.inspect('CONFIG.CheckIntervalMs = 5000');
+    b.step({}, 30000);
+    checkSpan(b.step({}, 10000), 2, 10000);
+    checkSpan(b.step({}, 10001), 1, 0);
+});
+
+test('La limite porte sur chaque intervalle et laisse la durée cumulée dépasser le seuil', () => {
+    const b = runningRequest();
+    b.step({}, 30000);
+    b.step({}, 19000);
+    checkSpan(b.step({}, 19000), 3, 38000);
+});
