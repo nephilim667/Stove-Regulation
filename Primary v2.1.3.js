@@ -799,6 +799,13 @@ function updateRelay(status, reason) {
     }
 	
     if (status === isRunning) return false;
+    
+    // --- REFUS DE MARCHE SUR DÉFAUT INTERNE DU SHELLY ---
+    if (status && relayErrors && relayErrors.length > 0) {
+        cycleReason = "Marche refusée : défaut Shelly " + relayErrors[0];
+        smartLog(cycleReason);
+        return false;
+    }
 
     // Vérification de l'immunité temporelle avant de couper
     if (status === false) {
