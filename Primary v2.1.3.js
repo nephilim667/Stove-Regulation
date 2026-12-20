@@ -805,10 +805,10 @@ function updateRelay(status, reason) {
     }
 	
     if (status === isRunning) return false;
-
+    
     // --- REFUS DE MARCHE SUR DÉFAUT INTERNE DU SHELLY ---
-    if (status && relayErrors && relayErrors.length > 0) {
-        cycleReason = "Marche refusée : défaut Shelly " + relayErrors[0];
+    if (status && relayDeviceError !== null) {
+        cycleReason = "Marche refusée : défaut Shelly " + relayDeviceError;
         smartLog(cycleReason);
         return false;
     }
