@@ -470,8 +470,12 @@ function recordRelayRead(cycle, sequence, component, powerW, overdueReadSequence
     // Série d'observations électriques après dépassement du délai RPC
     let observation = relayCommandPending ? getOverdueRelayObservation(overdueReadSequence) : null;
     if (observation === "MATCH" || observation === "MISMATCH") {
-        overdueLastReadMs = Shelly.getUptimeMs();
-        overdueObservationCount = consecutive && relayObserved === previousOutput ? overdueObservationCount + 1 : 1;
+        let nowMs = Shelly.getUptimeMs();
+        let gapMs = nowMs - overdueLastReadMs;
+        let continuous = consecutive && gapMs >= 0 && gapMs <= 2 * CONFIG.CheckIntervalMs;
+
+        overdueLastReadMs = nowMs;
+        overdueObservationCount = continuous && relayObserved === previousOutput ? overdueObservationCount + 1 : 1;
         if (overdueObservationCount === 1) overdueFirstReadMs = overdueLastReadMs;
     }
     else
