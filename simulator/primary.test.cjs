@@ -221,3 +221,80 @@ test('Urgence après échec de la commande OFF, aucun ancien résultat réutilis
     assert.equal(b.inspect('getEmergencyDiagnostic(true)'), 'WAIT_READ');
     assert.equal(b.inspect('relayCommandErrorCode'), 0);
 });
+
+// B5.3.5.3.10.5.4.6.14 — Dépassement du délai RPC en situation d'urgence.
+function pendingEmergency() {
+    const b = createBench();
+    b.step();
+    b.send(emergency);
+    assert.deepEqual(targets(b), [true]);
+    return b;
+}
+
+for (const on of [false, true]) {
+    for (const ms of [29999, 30000, 60000]) {
+        test('Urgence à ' + ms + ' ms, relais observé ' + (on ? 'ON' : 'OFF'), () => {
+            const b = pendingEmergency();
+            const p = b.step({ on }, ms);
+            const expected = ms < 30000 ? 'WAIT_READ' : 'COMMAND_OVERDUE';
+            checkAge(p, ms, ms < 30000 ? 0 : 1);
+            assert.equal(p.relay, on ? 1 : 0);
+            assert.equal(p.manual_emergency_diag, expected);
+            assert.equal(p.priority_relay_case, expected);
+            assert.equal(p.relay_read_status, 'WAIT_READ');
+            assert.equal(b.inspect('getEmergencyDiagnostic(true)'), expected);
+            assert.deepEqual(targets(b), [true]);
+        });
+    }
+}
+
+test('Le défaut matériel reste prioritaire sur le dépassement RPC', () => {
+    const p = pendingEmergency().step(fault, 30000);
+    checkAge(p, 30000, 1);
+    assert.equal(p.manual_emergency_diag, 'DEVICE_ERROR');
+    assert.equal(p.priority_relay_case, 'DEVICE_ERROR');
+});
+
+test('Le dépassement et la perte de lecture restent visibles simultanément', () => {
+    const p = pendingEmergency().step(lost, 30000);
+    assert.equal(p.manual_emergency_diag, 'COMMAND_OVERDUE');
+    assert.equal(p.acquisition_status, 'RPC_ERROR');
+    assert.equal(p.relay_read_status, 'WAIT_READ');
+    assert.equal(p.relay, null);
+});
+
+for (const code of [0, -9]) {
+    test('Urgence après réponse tardive, code ' + code, () => {
+        const b = pendingEmergency();
+        assert.equal(b.step({}, 31000).manual_emergency_diag, 'COMMAND_OVERDUE');
+        b.commands[0].reply(code);
+        const p = b.step({ on: true });
+        checkAge(p, null, 0);
+        assert.equal(p.manual_emergency_diag, code ? 'COMMAND_ERROR' : 'POWER_DETECTED');
+        assert.deepEqual(targets(b), [true]);
+    });
+}
+
+test('Urgence thermique seule, dépassement de la commande de marche', () => {
+    const b = createBench();
+    const hot = { out: 96, inlet: 81 };
+    b.step(hot);
+    const p = b.step(hot, 30000);
+    assert.equal(p.thermal_emergency_diag, 'COMMAND_OVERDUE');
+    assert.equal(p.manual_emergency_diag, 'INACTIVE');
+    assert.deepEqual(targets(b), [true]);
+});
+
+test('Une réponse OFF obsolète ne clôt pas la nouvelle commande ON en urgence', () => {
+    const b = runningRequest();
+    b.commands[0].reply();
+    b.step({ on: true });
+    b.send({ isRunning: false });
+    checkAge(b.step({ on: true }, 30000), 30000, 1);
+    b.send(emergency);
+    assert.deepEqual(targets(b), [true, false, true]);
+    b.commands[1].reply(-8);
+    const p = b.step({}, 123);
+    checkAge(p, 123, 0);
+    assert.equal(p.manual_emergency_diag, 'WAIT_READ');
+});
