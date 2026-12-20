@@ -933,8 +933,8 @@ function getRelayReadStatus() {
 function getEmergencyDiagnostic(active) {
     // Aucune demande d'urgence
     if (!active) return "INACTIVE";
-    // Défaut signalé par le composant
-    if (relayErrors && relayErrors.length > 0) return "DEVICE_ERROR";
+    // Défaut matériel mémorisé et non levé
+    if (relayDeviceError !== null) return "DEVICE_ERROR";
     // Échec de la dernière commande
     if (relayCommandError) return "COMMAND_ERROR";
     // Observation indisponible
