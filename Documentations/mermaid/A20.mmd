@@ -1,0 +1,15 @@
+flowchart TD
+    A["Historiques des sondes d’eau"]
+    B["Pente du départ"]
+    C["Pente du retour"]
+    D["Moyenne des deux pentes"]
+    E["thermalSamples = maxSamples ?"]
+    F["Publier la pente en °C/min"]
+    G["Publier null"]
+    A --> B
+    A --> C
+    B --> D
+    C --> D
+    D --> E
+    E -->|Oui| F
+    E -->|Non| G

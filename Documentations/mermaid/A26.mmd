@@ -1,0 +1,17 @@
+flowchart TD
+    A["Bloc B • arrêt eau froide envisagé"]
+    B{"Demande dynamique concurrente ?"}
+    C["Conserver le chemin OFF existant"]
+    X["Journaliser le conflit sans OFF du bloc B"]
+    D["Poursuivre les blocs C et D"]
+    E{"Plusieurs commandes dans le cycle ?"}
+    F["Échec de INV-01"]
+    G["Vérifier état final, verrou et temporisation"]
+    A --> B
+    B -->|Non| C
+    B -->|Oui| X
+    C --> D
+    X --> D
+    D --> E
+    E -->|Oui| F
+    E -->|Non| G

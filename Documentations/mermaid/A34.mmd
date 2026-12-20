@@ -1,0 +1,11 @@
+flowchart TD
+ A{"Acquisition complète ?"} -->|Non| B["Défaut et demande prioritaire"]
+ B --> C["Publier et sortir du callback"]
+ A -->|Oui| D{"Départ brut au seuil critique ou au-dessus ?"}
+ D -->|Oui| E["Urgence active et arrêt interdit"]
+ D -->|Non| F["Examiner les autres urgences"]
+ E --> G["Arbitrage actuel du démarrage"]
+ F --> G
+ G --> H{"Demande prioritaire seule ?"}
+ H -->|Oui| I["Aucun ON garanti en version 71"]
+ H -->|Non| J["Examiner les branches de démarrage"]

@@ -1,0 +1,20 @@
+%% Le palier suspendu puis repris — SIMULATION
+flowchart TD
+    A["Palier 4 à 9 min 50 s"]
+    B["Urgence automatique active"]
+    C["Compteur figé à 590 000 ms"]
+    D["Dix minutes à 83 et 80 °C"]
+    E["Injection à 72 et 69 °C"]
+    F{"Urgence encore active ?"}
+    G["Attendre le cycle suivant"]
+    H["Reprendre le palier mémorisé"]
+    I["Commande OFF après un seul incrément"]
+    A --> B
+    B --> C
+    C --> D
+    D --> E
+    E --> F
+    F -->|Oui| G
+    G --> F
+    F -->|Non| H
+    H --> I

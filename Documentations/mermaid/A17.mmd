@@ -1,0 +1,24 @@
+%% Palier 4 • Prolongation dynamique — HYPOTHÈSE
+flowchart TD
+    A["Échéance du palier 4 simulé"]
+    B{"Historique continu et exploitable ?"}
+    C["Marquer le cas non concluant"]
+    D["Analyser départ, retour et delta"]
+    E{"Une tendance commune persiste ?"}
+    F["Comparer à la séquence de référence"]
+    G{"Durée supplémentaire disponible ?"}
+    H["Prolonger virtuellement et réévaluer"]
+    I["Observation à réexaminer"]
+    J["Consigner la décision et son instant"]
+    A --> B
+    B -->|Non| C
+    B -->|Oui| D
+    D --> E
+    E -->|Non| F
+    E -->|Oui| G
+    G -->|Oui| H
+    H --> B
+    G -->|Non| I
+    C --> J
+    F --> J
+    I --> J

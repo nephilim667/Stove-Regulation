@@ -1,0 +1,8 @@
+flowchart TD
+ A{"Origine de l’urgence ?"} -->|Rupture| B["Vider les historiques et remettre le compteur à zéro"]
+ A -->|Manuelle ou thermique| C["Révoquer le contrôle manuel temporisé"]
+ B --> C
+ C --> D{"Progression en mémoire ?"}
+ D -->|Oui| E["Annuler le palier et les compteurs"]
+ D -->|Non| F["Synchroniser le composant si nécessaire"]
+ E --> F

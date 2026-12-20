@@ -1,0 +1,7 @@
+flowchart TD
+ A["Palier 4 à 590 s sur 600"] --> B["60 mesures invalides"]
+ B --> C{"Contexte invalidé ?"}
+ C -->|Non, repère 65| D["17 lectures, palier figé"]
+ D --> E["Lecture 18, arrêt et verrou"]
+ C -->|Cible à tester| F["Abandonner la progression antérieure"]
+ F --> G["Nouvelle qualification sur données continues"]

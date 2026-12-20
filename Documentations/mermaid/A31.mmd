@@ -1,0 +1,8 @@
+flowchart TD
+ A["Arrêt demandé à updateRelay"] --> B{"Urgence manuelle, thermique ou défaut ?"}
+ B -->|Oui| C["Refus avant toute commande"]
+ B -->|Non| D{"Moteur déjà arrêté ?"}
+ D -->|Oui| E["Aucune transition"]
+ D -->|Non| F{"Immunité en cours ?"}
+ F -->|Oui| G["Arrêt refusé"]
+ F -->|Non| H["Poursuivre la transition"]

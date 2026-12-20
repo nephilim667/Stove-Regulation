@@ -1,0 +1,17 @@
+flowchart TD
+    A["Origine de la demande"]
+    B["Fin du quatrième palier"]
+    C["Arrêt MQTT accepté"]
+    D["Poser le verrou avant updateRelay"]
+    E["Poser le verrou et demander OFF"]
+    F["Réinitialiser la progression complète"]
+    G["Conserver le palier et son compteur"]
+    H["Vérifier moteur, relais et palier publié"]
+    A -->|Auto| B
+    A -->|MQTT| C
+    B --> D
+    C --> E
+    D --> F
+    E --> G
+    F --> H
+    G --> H

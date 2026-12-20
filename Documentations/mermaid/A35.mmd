@@ -1,0 +1,8 @@
+flowchart TD
+ A["96 °C bruts, 62 °C lissés, delta 2 °C"] --> B{"Relais et moteur actifs ?"}
+ B -->|Oui| C{"Palier 4 à 590 s, quelle version ?"}
+ C -->|70| D["OFF et verrou"]
+ C -->|71| E["Palier annulé, aucun OFF"]
+ B -->|Tous deux arrêtés| F["Version 71, priorité et urgence à 1"]
+ F --> G["Aucun ON, diagnostic INACTIVE"]
+ G --> H["Essai du diagnostic corrigé, RELAY_OFF"]

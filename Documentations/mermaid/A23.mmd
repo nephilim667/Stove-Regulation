@@ -1,0 +1,16 @@
+flowchart TD
+    A["Chauffe très rapide et gain minimal ?"]
+    B["Anticipation forte possible"]
+    C["Anticipation ordinaire inhibée"]
+    D["Seuil dynamique de delta atteint ?"]
+    E["Pas de demande par cette branche"]
+    F["Urgence automatique calculée ?"]
+    G["Maintien OFF par le verrou"]
+    H["Demande de marche possible"]
+    A -->|Oui| B
+    A -->|Non| C
+    C --> D
+    D -->|Non| E
+    D -->|Oui| F
+    F -->|Non| G
+    F -->|Oui| H

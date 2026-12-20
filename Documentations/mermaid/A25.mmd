@@ -1,0 +1,27 @@
+flowchart TD
+    A["Figer les entrées du cycle"]
+    B{"Urgence qualifiée ?"}
+    C["Priorité urgence"]
+    D{"Contrôle manuel actif ?"}
+    E["Respecter la prise en main"]
+    F{"Demandes ON et OFF simultanées ?"}
+    X["Appliquer la priorité validée au banc"]
+    H["Évaluer la demande et les protections"]
+    I["Arbitrage unique • ON, OFF ou HOLD"]
+    J{"Commande nécessaire ?"}
+    K["Une seule demande RPC"]
+    L["Aucune émission"]
+    A --> B
+    B -->|Oui| C
+    B -->|Non| D
+    D -->|Oui| E
+    D -->|Non| F
+    F -->|Oui| X
+    F -->|Non| H
+    C --> I
+    E --> I
+    H --> I
+    X --> I
+    I --> J
+    J -->|Oui| K
+    J -->|Non| L

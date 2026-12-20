@@ -1,0 +1,14 @@
+flowchart TD
+    A["Acquisition"] --> B{"Départ valide ?"}
+    B -->|Oui| C{"Départ ≥ CriticalWaterTemp ?"}
+    B -->|Non| D["Indicateur null"]
+    C -->|Oui| E["Indicateur 1"]
+    C -->|Non| F["Indicateur 0"]
+    D --> G{"Trois sondes valides ?"}
+    E --> G
+    F --> G
+    G -->|Non| H["TEMP_INVALID et retour"]
+    G -->|Oui| I["Moyennes et pentes"]
+    I --> J["Arbitrage existant"]
+    H --> K["Télémétrie"]
+    J --> K
