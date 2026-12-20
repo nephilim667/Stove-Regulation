@@ -1044,7 +1044,7 @@ function getOverdueRelayObservation(overdueReadSequence) {
 }
 
 // --- CONSTRUCTION DU MONITORING ---
-function buildMonitoring(status, powerW, criticalOutletRaw) {
+function buildMonitoring(status, powerW, criticalOutletRaw, overdueReadSequence) {
     let valid = relayObserved !== null;
     let pendingMs = getRelayPendingMs();
     let priority = requiresPriorityCirculation();
