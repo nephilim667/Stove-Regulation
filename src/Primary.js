@@ -159,6 +159,8 @@ let relayErrors = null;
 let relayDeviceError = null;
 let relayMatchedSequence = -1;
 let overdueObservationCount = 0;
+let overdueFirstReadMs = 0;
+let overdueLastReadMs = 0;
 
 // --- RÉCONCILIATION DES URGENCES ---
 let emergencyRetryUsed = false;
@@ -467,8 +469,11 @@ function recordRelayRead(cycle, sequence, component, powerW, overdueReadSequence
 
     // Série d'observations électriques après dépassement du délai RPC
     let observation = relayCommandPending ? getOverdueRelayObservation(overdueReadSequence) : null;
-    if (observation === "MATCH" || observation === "MISMATCH")
+    if (observation === "MATCH" || observation === "MISMATCH") {
+        overdueLastReadMs = Shelly.getUptimeMs();
         overdueObservationCount = consecutive && relayObserved === previousOutput ? overdueObservationCount + 1 : 1;
+        if (overdueObservationCount === 1) overdueFirstReadMs = overdueLastReadMs;
+    }
     else
         overdueObservationCount = 0;
 
@@ -1102,6 +1107,7 @@ function buildMonitoring(status, powerW, criticalOutletRaw, overdueReadSequence)
         relay_command_overdue: overdue ? 1 : 0,                     //*
         relay_overdue_observation: overdue ? getOverdueRelayObservation(overdueReadSequence) : null, //*
         relay_overdue_count: overdue ? overdueObservationCount : null, //*
+        relay_overdue_span_ms: overdue && overdueObservationCount > 0 ? overdueLastReadMs - overdueFirstReadMs : null, //*        
         retry_simulated: emergencyRetryUsed ? 1 : 0,                //*
         retry_device_error_seen: retryDeviceErrorSeen ? 1 : 0,      //*
         relay_valid: valid ? 1 : 0,                                 //*
