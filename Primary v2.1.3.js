@@ -799,7 +799,7 @@ function updateRelay(status, reason) {
     }
 	
     if (status === isRunning) return false;
-    
+
     // --- REFUS DE MARCHE SUR DÉFAUT INTERNE DU SHELLY ---
     if (status && relayErrors && relayErrors.length > 0) {
         cycleReason = "Marche refusée : défaut Shelly " + relayErrors[0];
@@ -910,6 +910,17 @@ function processExtinctionStep(step, currentDelta) {
 
     // Aucune proposition d'arrêt pour ce cycle
     return false;
+}
+
+// --- QUALIFICATION DE LA LECTURE DU RELAIS ---
+function getRelayReadStatus() {
+    // Lecture absente, antérieure au cycle ou à la dernière commande
+    if (relayReadCycle === 0 || relayReadCycle !== loopCounter || relayCommandPending || relayReadSequence !== relayCommandSequence) return "WAIT_READ";
+
+    // Lecture reçue sans état exploitable du relais
+    if (relayObserved === null) return "UNKNOWN";
+
+    return "CURRENT";
 }
 
 // --- DIAGNOSTIC DES URGENCES MANUELLES ET THERMIQUES ---
@@ -1041,6 +1052,7 @@ function buildMonitoring(status, powerW, criticalOutletRaw) {
         relay: valid ? (relayObserved ? 1 : 0) : null,
         relay_source: relaySource,                                  //*
         relay_errors: relayErrors,                                  //*
+        relay_read_status: getRelayReadStatus(),                    //*
         retry_simulated: emergencyRetryUsed ? 1 : 0,                //*
         retry_device_error_seen: retryDeviceErrorSeen ? 1 : 0,      //*
         relay_valid: valid ? 1 : 0,                                 //*
