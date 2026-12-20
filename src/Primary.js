@@ -1079,7 +1079,7 @@ function buildMonitoring(status, powerW, criticalOutletRaw) {
         relay_device_error: relayDeviceError,                       //*
         relay_read_status: getRelayReadStatus(),                    //*
         relay_command_pending_ms: pendingMs,                         //*
-        relay_command_overdue: pendingMs !== null && pendingMs >= 30000 ? 1 : 0, //*
+        relay_command_overdue: isRelayCommandOverdue(pendingMs) ? 1 : 0, //*
         retry_simulated: emergencyRetryUsed ? 1 : 0,                //*
         retry_device_error_seen: retryDeviceErrorSeen ? 1 : 0,      //*
         relay_valid: valid ? 1 : 0,                                 //*
