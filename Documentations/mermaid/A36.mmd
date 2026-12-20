@@ -1,0 +1,10 @@
+flowchart TD
+ a{"M, A ou C actif ?"}
+ b["Priorité 1 • urgence 1"]
+ c{"T actif ?"}
+ d["Priorité 0 • urgence 1"]
+ e["Priorité 0 • urgence 0"]
+ a -->|Oui| b
+ a -->|Non| c
+ c -->|Oui| d
+ c -->|Non| e

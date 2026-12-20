@@ -1,0 +1,12 @@
+flowchart TD
+    A["Acquisition valide"] --> B{"Moyenne départ supérieure à 75 °C ?"}
+    B -->|Oui| C{"Delta ≥ 13 °C et pente corps ≥ 0,3 °C/min ?"}
+    B -->|Non| D{"Delta ≥ 13 °C et pente corps ≥ 0,3 °C/min ?"}
+    C -->|Non| E["Température seule"]
+    C -->|Oui| F["Deux critères"]
+    D -->|Oui| G["Delta seul"]
+    D -->|Non| H["Aucun"]
+    E --> I["Relecture prioritaire des épisodes"]
+    I --> J{"Contexte physique suffisant ?"}
+    J -->|Non| K["Indéterminé"]
+    J -->|Oui| L["Comparer la décision et ses conséquences"]

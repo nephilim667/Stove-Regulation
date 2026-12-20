@@ -1,0 +1,14 @@
+flowchart TD
+    A["Moteur ON • bloc B"]
+    B{"Départ < 30 °C et délai > 30 min ?"}
+    C["Demande OFF • moteur logique OFF"]
+    D{"Bloc D • delta et gain suffisants ?"}
+    E["Poursuite du cycle"]
+    F["Maintien OFF"]
+    X["Demande ON dans le même cycle"]
+    A --> B
+    B -->|Non| E
+    B -->|Oui| C
+    C --> D
+    D -->|Non| F
+    D -->|Oui| X

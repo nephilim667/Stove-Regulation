@@ -1,2 +1,118 @@
 # Stove-Regulation
-Boiler stove regulation - micro service on 3 shelly
+
+**Régulation locale d’un poêle bouilleur à bois, d’un ballon tampon et d’un circuit de chauffage sur trois modules Shelly.**
+
+Quand faut-il arrêter le circulateur après la dernière flambée ? Trop tôt, et le bois ou les braises peuvent encore chauffer l’eau du poêle. Trop tard, et une partie de la chaleur stockée dans le ballon risque de repartir vers le poêle qui refroidit. C’est autour de cette question que le projet a évolué.
+
+> [!WARNING]
+> **Projet expérimental en cours de validation.** Les scripts et leurs réglages décrivent une installation particulière. Deux cas restent ouverts en simulation, le départ critique à faible ΔT et la perte de lecture du relais après un défaut. Les essais logiciels ne valident ni la circulation réelle de l’eau ni la sécurité de l’installation. Les protections thermiques et électriques indépendantes restent indispensables.
+
+## Genèse
+
+J’ai commencé par automatiser le circulateur primaire pour répondre à un besoin immédiat sur le chauffage de la maison. Le feu est alimenté à la main. Le logiciel observe ses effets sur le corps du poêle et sur l’eau qui le traverse. Dans la première configuration, la vanne trois voies restait ouverte à 100 % et quelques seuils de température guidaient les décisions.
+
+Les premières courbes dans Home Assistant ont changé ma façon d’aborder le problème. J’ai découvert qu’une sonde mal placée pouvait faire apparaître une inversion thermique en pleine chauffe. J’ai donc revu la position des sondes, leur contact avec les tuyaux et leur isolation. Certaines règles écrites pour compenser les anciennes mesures sont alors devenues inutiles, voire contre-productives.
+
+Une autre difficulté est apparue après l’arrêt du circulateur. La température de départ et celle de retour pouvaient s’écarter de nouveau, puis se rapprocher pendant que le corps du poêle continuait de refroidir. Sur le graphique, cet écart formait une cloche. Un redémarrage fondé sur le seul différentiel pouvait donc se produire des heures après la flambée.
+
+J’ai introduit un verrou d’extinction, puis une observation progressive en quatre paliers. Aujourd’hui, je confronte chaque évolution aux courbes, aux journaux de décision et à ce que j’ai réellement observé dans le foyer.
+
+## Trois responsabilités locales
+
+Chaque module exécute son propre script. Les modules échangent des états sur le réseau local via les interfaces RPC de Shelly. La régulation doit continuer à fonctionner lorsque Home Assistant est indisponible.
+
+| Script | Responsabilité |
+| --- | --- |
+| [Primary v2.1.3.js](./Primary%20v2.1.3.js) | Mesurer le départ, le retour et le corps du poêle. Décider de la circulation primaire, suivre l’extinction et surveiller le relais et la puissance consommée. |
+| [V3V v2.1.3.js](./V3V%20v2.1.3.js) | Régler le mélange entre la recirculation locale et le circuit du ballon. Lire le palier d’extinction du primaire et adapter l’ouverture de la vanne. |
+| [Secondary v2.1.2.js](./Secondary%20v2.1.2.js) | Piloter la distribution vers les radiateurs selon les températures du ballon et l’état du primaire. |
+
+Le schéma représente le trajet de la chaleur et le rôle de la vanne. Les liaisons électriques et les organes de sécurité sont omis.
+
+```mermaid
+flowchart TD
+    P["Poêle bouilleur"] -->|Départ chaud| B["Ballon tampon"]
+    P -->|Recirculation| V["Vanne trois voies"]
+    B -->|Retour du ballon| V
+    V --> C["Circulateur primaire"]
+    C -->|Retour mélangé| P
+    B --> S["Circulateur secondaire"]
+    S --> R["Radiateurs"]
+    R -->|Retour| B
+```
+
+Home Assistant centralise les courbes et les notifications. MQTT permet de consulter les diagnostics, de modifier les paramètres autorisés et de transmettre des commandes explicites. Le primaire expose aussi son palier d’extinction à la V3V via le composant virtuel Shelly `number:200`.
+
+## Comment le primaire prend une décision
+
+Le différentiel hydraulique est défini par **ΔT = température de départ − température de retour**. Sa signification dépend de l’état du circuit.
+
+| Situation observée | Ce que montre la mesure |
+| --- | --- |
+| Démarrage avec la vanne en recirculation | Un ΔT de 1 à 2 °C peut accompagner une montée franche de la température du corps. |
+| Première ouverture vers le ballon | L’arrivée d’eau plus froide peut augmenter le ΔT alors que la pente du corps diminue. |
+| Ballon déjà chaud | Le ΔT peut diminuer malgré la présence de flammes. |
+| Circulateur arrêté | Un ΔT élevé peut accompagner le refroidissement du corps. Il ne suffit pas à prouver un rallumage. |
+
+Le primaire utilise une moyenne glissante pour atténuer les fluctuations. Il estime aussi les pentes en °C/min à partir des extrémités de la fenêtre de mesures brutes. Ces deux calculs répondent à des questions différentes. La moyenne situe le niveau thermique, la pente indique dans quel sens et à quelle vitesse il évolue.
+
+Le retard du filtrage a une conséquence concrète. Avec 17 mesures à 60 °C et une nouvelle mesure à 96 °C, la moyenne des 18 valeurs ne vaut encore que 62 °C. Le script évalue donc aussi le départ brut pour détecter une température critique.
+
+### Extinction et reprise
+
+Le moteur d’extinction propose l’arrêt automatique en fonctionnement nominal. Une reprise thermique peut interrompre l’observation ou l’un des quatre paliers. Si l’immunité de démarrage empêche l’arrêt à la fin du dernier palier, la progression est conservée. Le moteur réévalue ensuite les conditions. Une demande d’arrêt acceptée active le verrou d’extinction.
+
+### Ce que signifie « en marche »
+
+Le script suit trois informations séparément sur le primaire équipé d’un Shelly 1PM Gen4.
+
+- `isRunning` indique si le moteur de régulation a pris le contrôle.
+- `relayObserved` décrit l’état de sortie rapporté par le Shelly.
+- `powerDiagnostic` qualifie la puissance électrique absorbée par le circulateur Wilo.
+
+Un relais fermé à 0 W peut signaler un problème de démarrage. Une consommation mesurée ne garantit pas le débit hydraulique. L’installation ne possède pas de débitmètre.
+
+## Validation et limites actuelles
+
+Le développement s’appuie sur des relevés CSV, des journaux MQTT et un banc logiciel qui simule les mesures, le temps et les appels Shelly. Les observations dans le foyer servent à interpréter les traces. Par exemple, une remontée temporaire de la température du corps peut suivre un regroupement de braises sans annoncer une nouvelle flambée.
+
+### Revue du primaire au 20 décembre 2026
+
+Le [différentiel entre les itérations .7 et .8](https://github.com/nephilim667/Stove-Regulation/compare/2f0eb3965f19601dabfb46e95416504c6772a774...4f0b7520093a61ae7031c3f4d96606b0e2a7e466) ajoute un contrôle dans `updateRelay()`. Lorsque le Shelly signale un défaut dans `relayErrors`, le primaire refuse une nouvelle demande de marche.
+
+Le banc Node.js a exécuté le script du commit `4f0b752` avec des appels Shelly simulés. Il a enregistré les demandes `Switch.Set` sans simuler leur acquittement ni la circulation de l’eau.
+
+| Scénario simulé | Résultat observé |
+| --- | --- |
+| Défaut `overtemp` connu, démarrage automatique ou demande MQTT de marche ou d’urgence | Aucune commande de marche émise. |
+| Défaut `overtemp`, puis échec de `Shelly.GetStatus`, puis urgence MQTT | Une commande de marche est émise. La lecture en échec a remplacé la liste des défauts par `null`. La disparition du défaut reste à confirmer. |
+| Première mesure à 96 °C au départ et 94 °C au retour, corps à 47 °C, relais ouvert | Le primaire détecte le départ critique. Aucune commande de marche au premier cycle. |
+| Même essai avec un retour à 81 °C | Le primaire demande la marche au premier cycle. |
+
+La prochaine étape consiste à distinguer une observation électrique valide et récente, une lecture indisponible et un défaut confirmé. Il faudra ensuite traiter les commandes en attente ou en échec et vérifier la circulation prioritaire pour chaque combinaison d’état logique et d’état du relais.
+
+**La finalité** est de récupérer la chaleur utile de chaque flambée, d’éviter les redémarrages injustifiés et de pouvoir expliquer chaque décision à partir des mesures enregistrées. Les gains énergétiques restent à quantifier sur des périodes comparables.
+
+## Suivi des sources
+
+Chaque commit de développement porte le numéro de l’itération. La revue compare deux révisions du code et les simulations utilisent le fichier du commit identifié par son SHA. Les mises à jour documentaires ont leur propre commit. La version des documents évolue indépendamment du numéro d’itération du logiciel.
+
+| Itération du primaire | Commit | Objet de la revue |
+| --- | --- | --- |
+| B5.3.5.3.10.5.4.6.7 | [2f0eb39](https://github.com/nephilim667/Stove-Regulation/commit/2f0eb3965f19601dabfb46e95416504c6772a774) | Comportement avant le contrôle des défauts Shelly |
+| B5.3.5.3.10.5.4.6.8 | [4f0b752](https://github.com/nephilim667/Stove-Regulation/commit/4f0b7520093a61ae7031c3f4d96606b0e2a7e466) | Refus de marche sur défaut connu |
+
+Pour reproduire la revue de l’itération .8, utiliser [Primary v2.1.3.js à cette révision](https://github.com/nephilim667/Stove-Regulation/blob/4f0b7520093a61ae7031c3f4d96606b0e2a7e466/Primary%20v2.1.3.js). Son empreinte SHA-256 est `c0fb29e59d3810f7a3db83d3b38ba923fc5004fefabb880fdf556f1d256991e9`.
+
+## Documentation
+
+- [Sources Mermaid des 39 diagrammes](./Documentations/mermaid/) — version 0.1.13.
+- [Architecture et flux de décision](./Documentations/Primary_Architecture_et_flux_v0.1.13_FR.pdf) — historique du projet, diagrammes et scénarios de validation.
+- [Cahier mathématique](./Documentations/Primary_Cahier_mathematique_v0.1.13_FR.pdf) — filtrage, retard, dérivées et correspondance avec le code.
+- [Archive complète du 19 décembre 2026](./Archives/Primary_Archives_2026-12-19_v0.1.13.zip) — SHA-256 `af1ae06da4dd90a197487226369e168111417a4b2900864823959aaff82bc769`.
+
+Les deux documents décrivent une révision datée. Les scripts peuvent avoir évolué depuis. Pour signaler une anomalie, indiquer le commit testé, le comportement attendu et la chronologie des mesures. Anonymiser les extraits avant publication.
+
+## Licence
+
+Le code est distribué sous [licence MIT](./LICENSE).

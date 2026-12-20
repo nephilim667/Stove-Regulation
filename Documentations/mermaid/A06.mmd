@@ -1,0 +1,24 @@
+%% De la commande à la chaleur — RECONSTITUTION
+flowchart TD
+    A["Moteur de régulation"]
+    B["Commande RPC"]
+    C{"Sortie du relais conforme ?"}
+    D{"Puissance cohérente ?"}
+    E["Circulateur alimenté selon les mesures"]
+    F{"Débit hydraulique mesuré ?"}
+    G["Confronter débit et températures"]
+    H["Débit inconnu"]
+    I["Observer la réponse thermique"]
+    J["Diagnostic du relais"]
+    K["Diagnostic de puissance"]
+    A --> B
+    B --> C
+    C -->|Oui| D
+    C -->|Non| J
+    D -->|Oui| E
+    D -->|Non| K
+    E --> F
+    F -->|Oui| G
+    F -->|Non| H
+    G --> I
+    H --> I

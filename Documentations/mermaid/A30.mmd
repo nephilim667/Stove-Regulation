@@ -1,0 +1,10 @@
+flowchart TD
+ A["Lecture du primaire"] --> B{"RPC et trois mesures valides ?"}
+ B -->|Non| C["Défaut, révocation, publication et retour"]
+ B -->|Oui| D{"Cycle manquant après initialisation ?"}
+ D -->|Oui| E["Défaut et révocation, compteur à 1"]
+ D -->|Non| F["Compter les lectures consécutives"]
+ E --> G{"N lectures ?"}
+ F --> G
+ G -->|Non| H["Pentes masquées sur MQTT, calcul interne maintenu"]
+ G -->|Oui| I["Lever le défaut, réévaluer les autorisations"]

@@ -1,0 +1,18 @@
+flowchart TD
+ a{"État du relais valide ?"}
+ b["Diagnostic • état inconnu"]
+ c{"Moteur actif ?"}
+ d{"Relais ON ?"}
+ e{"Sortie ON ?"}
+ f["A • Demander ON"]
+ g["B • Activer le moteur"]
+ h["C • Maintenir"]
+ i["D • Analyser l’écart"]
+ a -->|Non| b
+ a -->|Oui| c
+ c -->|Non| d
+ c -->|Oui| e
+ d -->|Non| f
+ d -->|Oui| g
+ e -->|Oui| h
+ e -->|Non| i
