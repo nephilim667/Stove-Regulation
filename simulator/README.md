@@ -36,4 +36,4 @@ test('Lecture pendant une commande sans réponse', () => {
 
 Seul le primaire est exécuté. Le secondaire, les timers différés, le réseau, les sorties physiques et la persistance au redémarrage ne sont pas simulés. Le stockage est propre à chaque instance. Le banc ne reproduit ni les limites de mémoire du Shelly ni la dynamique hydraulique. Exécuter uniquement du code de confiance.
 
-À la révision [d141afd](https://github.com/nephilim667/Stove-Regulation/commit/d141afd72c59ab4056b22647e7403a04cc5abc69), le dépassement de 30 secondes est un diagnostic publié à la prochaine télémétrie. Il ne clôt pas la transaction et ne déclenche aucune réémission. En l’absence de nouvelle publication, aucun événement autonome ne signale le franchissement du seuil.
+En .18, le dépassement de 30 secondes est publié à la prochaine télémétrie. Il ne clôt pas la transaction et ne déclenche aucune réémission. En l’absence de nouvelle publication, aucun événement autonome ne signale le franchissement du seuil. Le [suivi du primaire](../Documentations/Suivi_Primary.md) détaille la continuité des lectures et fournit un essai reproductible du départ critique à faible ΔT.
