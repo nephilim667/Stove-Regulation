@@ -5,7 +5,7 @@
 Quand faut-il arrêter le circulateur après la dernière flambée ? Trop tôt, et le bois ou les braises peuvent encore chauffer l’eau du poêle. Trop tard, et une partie de la chaleur stockée dans le ballon risque de repartir vers le poêle qui refroidit. C’est autour de cette question que le projet a évolué.
 
 > [!WARNING]
-> **Projet expérimental en cours de validation.** Les scripts et leurs réglages décrivent une installation particulière. Deux cas restent ouverts en simulation, le départ critique à faible ΔT et la perte de lecture du relais après un défaut. Les essais logiciels ne valident ni la circulation réelle de l’eau ni la sécurité de l’installation. Les protections thermiques et électriques indépendantes restent indispensables.
+> **Projet expérimental en cours de validation.** Les scripts et leurs réglages décrivent une installation particulière. Deux cas restent ouverts en simulation, le départ critique à faible ΔT et l’urgence MQTT avant la première lecture. Les essais logiciels ne valident ni la circulation réelle de l’eau ni la sécurité de l’installation. Les protections thermiques et électriques indépendantes restent indispensables.
 
 ## Genèse
 
@@ -76,7 +76,13 @@ Un relais fermé à 0 W peut signaler un problème de démarrage. Une consommati
 
 Le développement s’appuie sur des relevés CSV, des journaux MQTT et un banc logiciel qui simule les mesures, le temps et les appels Shelly. Les observations dans le foyer servent à interpréter les traces. Par exemple, une remontée temporaire de la température du corps peut suivre un regroupement de braises sans annoncer une nouvelle flambée.
 
-### Revue du primaire au 20 décembre 2026
+### Banc de simulation et revue de la .13
+
+Le [simulateur Node.js](./simulator/) exécute le primaire du dépôt avec des sondes, des messages MQTT et des réponses RPC simulés. Depuis la racine, lancer `node --test simulator/primary.test.cjs` pour les tests et `node simulator/observations.cjs` pour les cas ouverts.
+
+Le primaire mémorise désormais les défauts pendant une perte de lecture. À partir de la .13, le monitoring expose la durée de la commande en attente et signale un dépassement dès 30 secondes. Un acquittement tardif reste recevable. La durée est calculée lors de la construction du message.
+
+### Historique de la revue .8
 
 Le [différentiel entre les itérations .7 et .8](https://github.com/nephilim667/Stove-Regulation/compare/2f0eb3965f19601dabfb46e95416504c6772a774...4f0b7520093a61ae7031c3f4d96606b0e2a7e466) ajoute un contrôle dans `updateRelay()`. Lorsque le Shelly signale un défaut dans `relayErrors`, le primaire refuse une nouvelle demande de marche.
 
@@ -89,8 +95,6 @@ Le banc Node.js a exécuté le script du commit `4f0b752` avec des appels Shelly
 | Première mesure à 96 °C au départ et 94 °C au retour, corps à 47 °C, relais ouvert | Le primaire détecte le départ critique. Aucune commande de marche au premier cycle. |
 | Même essai avec un retour à 81 °C | Le primaire demande la marche au premier cycle. |
 
-La prochaine étape consiste à distinguer une observation électrique valide et récente, une lecture indisponible et un défaut confirmé. Il faudra ensuite traiter les commandes en attente ou en échec et vérifier la circulation prioritaire pour chaque combinaison d’état logique et d’état du relais.
-
 **La finalité** est de récupérer la chaleur utile de chaque flambée, d’éviter les redémarrages injustifiés et de pouvoir expliquer chaque décision à partir des mesures enregistrées. Les gains énergétiques restent à quantifier sur des périodes comparables.
 
 ## Suivi des sources
@@ -101,6 +105,7 @@ Chaque commit de développement porte le numéro de l’itération. La revue com
 | --- | --- | --- |
 | B5.3.5.3.10.5.4.6.7 | [2f0eb39](https://github.com/nephilim667/Stove-Regulation/commit/2f0eb3965f19601dabfb46e95416504c6772a774) | Comportement avant le contrôle des défauts Shelly |
 | B5.3.5.3.10.5.4.6.8 | [4f0b752](https://github.com/nephilim667/Stove-Regulation/commit/4f0b7520093a61ae7031c3f4d96606b0e2a7e466) | Refus de marche sur défaut connu |
+| B5.3.5.3.10.5.4.6.13 | [d141afd](https://github.com/nephilim667/Stove-Regulation/commit/d141afd72c59ab4056b22647e7403a04cc5abc69) | Durée des transactions RPC en attente et détection du dépassement |
 
 Pour reproduire la revue de l’itération .8, utiliser [Primary v2.1.3.js à cette révision](https://github.com/nephilim667/Stove-Regulation/blob/4f0b7520093a61ae7031c3f4d96606b0e2a7e466/Primary%20v2.1.3.js). Son empreinte SHA-256 est `c0fb29e59d3810f7a3db83d3b38ba923fc5004fefabb880fdf556f1d256991e9`.
 
