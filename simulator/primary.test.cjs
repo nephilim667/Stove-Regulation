@@ -504,3 +504,96 @@ test('Sortie ON maintenue malgré une puissance qui tombe à zéro', () => {
     assert.equal(p.relay_overdue_count, 2);
     assert.equal(p.relay_power_w, 0);
 });
+
+// B5.3.5.3.10.5.4.6.17 — Durée entre les réponses de la série électrique.
+function checkSpan(p, count, ms) {
+    assert.equal(p.relay_overdue_count, count);
+    assert.equal(p.relay_overdue_span_ms, ms);
+}
+
+test('Durée absente avant le seuil de dépassement', () => {
+    checkSpan(runningRequest().step({}, 29999), null, null);
+});
+
+test('Trois réponses espacées de dix secondes couvrent vingt secondes', () => {
+    const b = runningRequest();
+    checkSpan(b.step({}, 30000), 1, 0);
+    checkSpan(b.step(), 2, 10000);
+    checkSpan(b.step(), 3, 20000);
+});
+
+test('La durée suit les intervalles réels entre réponses irrégulières', () => {
+    const b = runningRequest();
+    checkSpan(b.step({}, 35000), 1, 0);
+    checkSpan(b.step({}, 3200), 2, 3200);
+    checkSpan(b.step({}, 16700), 3, 19900);
+});
+
+test('Un recul de l’heure civile ne modifie pas la durée', () => {
+    const b = runningRequest();
+    b.step({}, 30000);
+    b.shiftWallClock(-3600000);
+    checkSpan(b.step(), 2, 10000);
+});
+
+test('Sans nouvelle lecture, seul le temps d’attente RPC augmente', () => {
+    const b = runningRequest();
+    b.step({}, 30000);
+    b.step();
+    b.advance(60000);
+    const p = b.inspect('buildMonitoring("OK", 0, 0, relayCommandSequence)');
+    checkAge(p, 100000, 1);
+    checkSpan(p, 2, 10000);
+});
+
+test('Un changement de sortie démarre une série de durée nulle', () => {
+    const b = runningRequest();
+    b.step({}, 30000);
+    b.step();
+    checkSpan(b.step({ on: true }), 1, 0);
+});
+
+test('Une perte RPC interrompt la mesure de durée', () => {
+    const b = runningRequest();
+    b.step({}, 30000);
+    checkSpan(b.step(lost), 0, null);
+    checkSpan(b.step(), 1, 0);
+});
+
+test('Un cycle manquant impose une nouvelle origine temporelle', () => {
+    const b = runningRequest();
+    b.step({}, 30000);
+    b.begin();
+    b.begin();
+    checkSpan(b.respond({}, 1), 1, 0);
+});
+
+test('La transaction suivante ne reprend pas la durée précédente', () => {
+    const b = runningRequest();
+    b.step({}, 30000);
+    b.step();
+    b.send({ isRunning: false });
+    checkSpan(b.step({}, 30000), 1, 0);
+});
+
+test('Un acquittement tardif rend la durée inactive', () => {
+    const b = runningRequest();
+    b.step({}, 30000);
+    b.step();
+    b.commands[0].reply();
+    checkSpan(b.step(), null, null);
+});
+
+test('Deux réponses au même instant ne créent aucune durée fictive', () => {
+    const b = runningRequest();
+    b.step({}, 30000);
+    checkSpan(b.step({}, 0), 2, 0);
+});
+
+test('La durée inclut le délai de retour de la seconde lecture', () => {
+    const b = runningRequest();
+    b.step({}, 30000);
+    b.begin();
+    b.advance(4500);
+    checkSpan(b.respond(), 2, 14500);
+});
