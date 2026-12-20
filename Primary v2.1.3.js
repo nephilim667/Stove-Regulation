@@ -155,6 +155,7 @@ let relayReadCycle = 0;
 let relayReadSequence = -1;
 let relayObserved = null;
 let relaySource = null;
+let relayErrors = null;
 let relayDeviceError = null;
 let relayMatchedSequence = -1;
 
