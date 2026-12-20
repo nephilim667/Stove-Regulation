@@ -1035,11 +1035,20 @@ function observeEmergencyRetry(readCycle, powerW) {
     smartLog("SIMULATION | Urgence : tentative ON unique");
 }
 
+// --- OBSERVATION DU RELAIS APRÈS DÉPASSEMENT DU DÉLAI RPC ---
+function getOverdueRelayObservation(overdueReadSequence) {
+    if (relayDeviceError !== null) return "DEVICE_ERROR";
+    if (relayReadCycle !== loopCounter || overdueReadSequence !== relayCommandSequence) return "WAIT_READ";
+    if (relayObserved === null) return "UNKNOWN";
+    return relayObserved === relayCommandTarget ? "MATCH" : "MISMATCH";
+}
+
 // --- CONSTRUCTION DU MONITORING ---
 function buildMonitoring(status, powerW, criticalOutletRaw) {
     let valid = relayObserved !== null;
     let pendingMs = getRelayPendingMs();
     let priority = requiresPriorityCirculation();
+    let overdue = isRelayCommandOverdue(pendingMs);
     return {
         packet_id: currentPacketId,
         script_version: SCRIPT_VERSION,                             //*
@@ -1079,7 +1088,8 @@ function buildMonitoring(status, powerW, criticalOutletRaw) {
         relay_device_error: relayDeviceError,                       //*
         relay_read_status: getRelayReadStatus(),                    //*
         relay_command_pending_ms: pendingMs,                         //*
-        relay_command_overdue: isRelayCommandOverdue(pendingMs) ? 1 : 0, //*
+        relay_command_overdue: overdue ? 1 : 0,                     //*
+        relay_overdue_observation: overdue ? getOverdueRelayObservation(overdueReadSequence) : null, //*
         retry_simulated: emergencyRetryUsed ? 1 : 0,                //*
         retry_device_error_seen: retryDeviceErrorSeen ? 1 : 0,      //*
         relay_valid: valid ? 1 : 0,                                 //*
@@ -1149,6 +1159,7 @@ function mainLoop() {
     // 2. Lecture des sondes et du relais
 	let readCycle = loopCounter;
 	let readSequence = relayCommandPending ? -1 : relayCommandSequence;
+    let overdueReadSequence = isRelayCommandOverdue() ? relayCommandSequence : -1;
 	Shelly.call("Shelly.GetStatus", {}, function(result, errorCode) {
         // Ignorer intégralement les lectures obsolètes
         if (readCycle <= relayReadCycle) return;
@@ -1161,7 +1172,7 @@ function mainLoop() {
 		if (errorCode !== 0 || !result) {
             enterAcquisitionFault();
             recordRelayRead(readCycle, readSequence, null, null);
-            publishMonitoring(buildMonitoring("RPC_ERROR", null, null));
+            publishMonitoring(buildMonitoring("RPC_ERROR", null, null, overdueReadSequence));
             smartLog("Erreur Shelly.GetStatus : " + errorCode);
             return;
         }
@@ -1196,7 +1207,7 @@ function mainLoop() {
 		// Verification de la présence des sondes
         if (!isValidNumber(wOut) || !isValidNumber(wIn) || !isValidNumber(sBody)) {
             enterAcquisitionFault();
-            let degraded = buildMonitoring("TEMP_INVALID", relayPowerW, criticalOutletRaw);
+            let degraded = buildMonitoring("TEMP_INVALID", relayPowerW, criticalOutletRaw, overdueReadSequence);
 
             if (isValidNumber(wOut)) degraded.water_out_raw = wOut;
             if (isValidNumber(wIn)) degraded.water_in_raw = wIn;
@@ -1458,7 +1469,7 @@ function mainLoop() {
 		if (cycleReason !== "") lastReason = cycleReason;
 
 		// --- CONSTRUCTION DU MONITORING NOMINAL ---
-        let payload = buildMonitoring("OK", relayPowerW, criticalOutletRaw);
+        let payload = buildMonitoring("OK", relayPowerW, criticalOutletRaw, overdueReadSequence);
 
         payload.thermal_window_ready = thermalWindowReady ? 1 : 0;
         
