@@ -613,7 +613,7 @@ function sendRelayCommand(target) {
 
     // Mémorisation de la commande
     relayCommandTarget = target;
-    relayCommandTimestamp = Date.now();
+    relayCommandTimestamp = Shelly.getUptimeMs();
     relayCommandPending = true;
 
     // Réinitialisation du résultat de la transaction précédente
@@ -1025,6 +1025,7 @@ function observeEmergencyRetry(readCycle, powerW) {
 // --- CONSTRUCTION DU MONITORING ---
 function buildMonitoring(status, powerW, criticalOutletRaw) {
     let valid = relayObserved !== null;
+    let pendingMs = relayCommandPending ? Shelly.getUptimeMs() - relayCommandTimestamp : null;
     let priority = requiresPriorityCirculation();
     return {
         packet_id: currentPacketId,
@@ -1064,6 +1065,8 @@ function buildMonitoring(status, powerW, criticalOutletRaw) {
         relay_errors: relayErrors,                                  //*
         relay_device_error: relayDeviceError,                       //*
         relay_read_status: getRelayReadStatus(),                    //*
+        relay_command_pending_ms: pendingMs,                         //*
+        relay_command_overdue: pendingMs !== null && pendingMs >= 30000 ? 1 : 0, //*
         retry_simulated: emergencyRetryUsed ? 1 : 0,                //*
         retry_device_error_seen: retryDeviceErrorSeen ? 1 : 0,      //*
         relay_valid: valid ? 1 : 0,                                 //*
