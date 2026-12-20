@@ -298,3 +298,102 @@ test('Une réponse OFF obsolète ne clôt pas la nouvelle commande ON en urgence
     checkAge(p, 123, 0);
     assert.equal(p.manual_emergency_diag, 'WAIT_READ');
 });
+
+// B5.3.5.3.10.5.4.6.15 — Comparaison de la sortie observée à la consigne.
+function pendingTarget(on) {
+    const b = runningRequest();
+    if (!on) {
+        b.commands[0].reply();
+        b.step({ on: true });
+        b.send({ isRunning: false });
+        assert.deepEqual(targets(b), [true, false]);
+    }
+    return b;
+}
+
+function checkObservation(p, expected) {
+    assert.equal(p.relay_overdue_observation, expected);
+    if (expected !== null) {
+        assert.equal(p.relay_command_overdue, 1);
+        assert.equal(p.relay_read_status, 'WAIT_READ');
+    }
+}
+
+for (const target of [true, false]) {
+    for (const on of [true, false]) {
+        test('Dépassement RPC, consigne ' + target + ' et sortie ' + on, () => {
+            const b = pendingTarget(target);
+            checkObservation(b.step({ on }, 30000), target === on ? 'MATCH' : 'MISMATCH');
+            assert.deepEqual(targets(b), target ? [true] : [true, false]);
+            assert.equal(b.inspect('relayCommandPending'), true);
+        });
+    }
+}
+
+test('Lecture lancée avant la commande et reçue après le seuil', () => {
+    const b = createBench();
+    b.step();
+    b.begin();
+    b.send(emergency);
+    b.advance(30000);
+    checkObservation(b.respond({ on: true }), 'WAIT_READ');
+});
+
+test('Lecture lancée une milliseconde avant le seuil', () => {
+    const b = runningRequest();
+    b.begin(29999);
+    b.advance(2);
+    checkObservation(b.respond(), 'WAIT_READ');
+    checkObservation(b.step(), 'MISMATCH');
+});
+
+test('Un cycle plus récent est déjà engagé au retour de la lecture', () => {
+    const b = runningRequest();
+    b.begin(30000);
+    b.begin();
+    checkObservation(b.respond(), 'WAIT_READ');
+    checkObservation(b.respond(), 'MISMATCH');
+});
+
+test('La commande change pendant une lecture engagée après le seuil', () => {
+    const b = runningRequest();
+    b.begin(30000);
+    b.send({ isRunning: false });
+    b.advance(30000);
+    checkObservation(b.respond(), 'WAIT_READ');
+    checkObservation(b.step(), 'MATCH');
+});
+
+test('Aucune comparaison sans transaction', () => {
+    checkObservation(createBench().step(), null);
+});
+
+test('Aucune comparaison avant le seuil', () => {
+    checkObservation(runningRequest().step({}, 29999), null);
+});
+
+test('Acquittement entre le lancement et le retour de la lecture', () => {
+    const b = runningRequest();
+    b.begin(30000);
+    b.commands[0].reply();
+    checkObservation(b.respond(), null);
+});
+
+for (const [label, sample, expected] of [
+    ['échec de lecture RPC', lost, 'UNKNOWN'],
+    ['relais absent', { relay: null }, 'UNKNOWN'],
+    ['défaut matériel', fault, 'DEVICE_ERROR'],
+    ['température invalide et relais exploitable', { inlet: null }, 'MISMATCH']
+]) {
+    test('Observation après dépassement / ' + label, () => {
+        checkObservation(runningRequest().step(sample, 30000), expected);
+    });
+}
+
+test('Sortie conforme à 0 W, commande toujours en attente', () => {
+    const b = runningRequest();
+    const p = b.step({ on: true, power: 0 }, 30000);
+    checkObservation(p, 'MATCH');
+    assert.equal(p.relay_power_w, 0);
+    assert.equal(b.inspect('relayCommandPending'), true);
+});
