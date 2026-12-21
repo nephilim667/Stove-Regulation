@@ -46,17 +46,23 @@ moduleRestart.step(hot);
 
 Les deux branches partent du même instant et reçoivent chacune une copie indépendante de `Script.storage`. La relance du script conserve le temps de fonctionnement du module. Le redémarrage du module le remet à zéro. L’heure civile reste identique, sans délai de démarrage. Chaque branche recharge le primaire dans un contexte neuf. Une réponse RPC adressée à l’ancien contexte reste isolée. Fournir explicitement la première lecture de la nouvelle session.
 
-### Observations sur le primaire .22.1
+### Observations sur le primaire .22.2
 
 Dans [observations.cjs](./observations.cjs), la demande critique persiste. Après la reprise, le banc indique OFF sans erreur, acquitte la nouvelle commande ON puis indique encore OFF. Les deux modes donnent les mêmes résultats.
 
 - Une tentative déjà consommée reste mémorisée dès la première lecture, sans nouvelle écriture. Après la reprise, la période de stabilité doit être observée intégralement pour réarmer la tentative.
-- Si une erreur Shelly était présente avant la reprise, le témoin `retry_device_error_seen` repart à zéro. Une tentative simulée devient possible.
+- Si une erreur Shelly était présente avant la reprise, le code reste dans `device_fault_latched` et `retry_device_error_seen` reste à 1. La tentative simulée reste inhibée même si la lecture courante ne signale plus d’erreur.
 - Si `NO_POWER` était mémorisé, il reste présent et inhibe la tentative simulée.
 
-Dans ces trois cas, le banc enregistre une seule commande ON après la reprise, celle du départ critique. La tentative simulée ne produit aucun appel supplémentaire. La persistance du témoin d’erreur Shelly reste à décider.
+Dans ces trois cas, le banc enregistre une seule commande ON après la reprise, celle du départ critique. La tentative simulée ne produit aucun appel supplémentaire.
 
 Les tests vérifient les deux écritures de `retryUsed` par cycle complet (consommation puis réarmement). Une valeur invalide ou une écriture non confirmée force `retry_storage_valid` à zéro et bloque la simulation pour la session. Une clé absente est interprétée comme une première initialisation, y compris si elle a été perdue.
+
+### Acquittement du défaut Shelly
+
+Le banc envoie `ackDeviceFault` avec la session courante (`manual_session`) et la révision du défaut matériel (`device_fault_revision`). Après une lecture valide sans erreur, le primaire vérifie l’écriture avant d’effacer le défaut en mémoire. La révision reste enregistrée. Si une erreur réapparaît après une lecture sans erreur, sa nouvelle révision rend caduc un acquittement préparé pour l’occurrence précédente.
+
+Les tests vérifient les deux ordres d’acquittement des défauts électrique et matériel. Acquitter le défaut matériel ne réarme pas une tentative déjà consommée. Si `device_storage_valid` vaut zéro, le primaire refuse l’acquittement et inhibe la tentative simulée.
 
 ## Limites
 

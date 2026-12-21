@@ -1279,3 +1279,133 @@ test('Deux écritures par cycle complet', () => {
     for (let i = 0; i < 5; i++) checkRetry(b, retryOn, i === 0 ? 1 : 0);
     assert.equal(b.inspect('writes.join(",")'), '1,0');
 });
+
+// .22.2 — mémoire des erreurs Shelly et acquittement de maintenance.
+function deviceAck(p) {
+    return { ackDeviceFault: { session: p.manual_session, revision: p.device_fault_revision } };
+}
+
+for (const reboot of [false, true]) {
+    test('Défaut Shelly restauré et acquittement persistant, reboot=' + reboot, () => {
+        const b = createBench();
+        const p = b.step(fault);
+        const next = b.restart({ reboot });
+        const q = next.step();
+        assert.equal(q.relay_device_error, null);
+        assert.equal(q.device_fault_latched, 'overtemp');
+        assert.equal(q.retry_device_error_seen, 1);
+        assert.equal(q.device_fault_revision, p.device_fault_revision);
+        next.send(deviceAck(p));
+        assert.equal(next.step().device_fault_latched, 'overtemp');
+        next.send(deviceAck(q));
+        assert.equal(next.step().retry_device_error_seen, 0);
+        const r = next.restart({ reboot }).step();
+        assert.equal(r.device_fault_latched, null);
+        assert.equal(r.device_fault_revision, p.device_fault_revision);
+        assert.deepEqual(targets(next), []);
+    });
+
+    test('Départ à l’aveugle préservé et tentative inhibée, reboot=' + reboot, () => {
+        const b = createBench();
+        b.step(fault);
+        const next = b.restart({ reboot });
+        next.step(blindSample);
+        next.commands[0].reply();
+        assert.equal(checkRetry(next, criticalSample, 0).retry_device_error_seen, 1);
+    });
+}
+
+for (const [label, sample] of [
+    ['défaut actif', fault], ['relais absent', { relay: null }], ['champ nul', { errors: null }],
+    ['RPC en erreur', lost], ['sortie inconnue', { relay: {} }], ['champ invalide', { errors: {} }]
+]) {
+    test('Acquittement Shelly refusé, ' + label, () => {
+        const b = createBench();
+        const p = b.step(fault);
+        b.step();
+        b.step(sample);
+        b.send(deviceAck(b.monitoring.at(-1)));
+        assert.equal(b.step().device_fault_latched, p.device_fault_latched);
+    });
+}
+
+test('Acquittement Shelly refusé pendant une lecture ou une commande', () => {
+    const b = createBench();
+    const p = b.step(fault);
+    b.step();
+    b.begin();
+    b.send(deviceAck(p));
+    assert.equal(b.respond().device_fault_latched, 'overtemp');
+    b.send(start);
+    assert.deepEqual(targets(b), [true]);
+    b.send(deviceAck(p));
+    assert.equal(b.step().device_fault_latched, 'overtemp');
+});
+
+test('Révision Shelly stable puis incrémentée sur changement et réapparition', () => {
+    const b = createBench();
+    const p = b.step(fault);
+    assert.equal(p.device_fault_revision, 1);
+    assert.equal(b.step(fault).device_fault_revision, 1);
+    const other = { errors: ['overpower'] };
+    const q = b.step(other);
+    assert.equal(q.device_fault_revision, 2);
+    b.step();
+    assert.equal(b.step(other).device_fault_revision, 3);
+    b.step();
+    b.send(deviceAck(q));
+    assert.equal(b.step().device_fault_latched, 'overpower');
+});
+
+test('Échec de persistance de l’acquittement Shelly', () => {
+    const b = createBench();
+    const p = b.step(fault);
+    b.step();
+    b.inspect('Script.storage.setItem = function() {}');
+    b.send(deviceAck(p));
+    const q = b.step();
+    assert.equal(q.device_storage_valid, 0);
+    assert.equal(q.device_fault_latched, 'overtemp');
+    assert.equal(q.power_storage_valid, 1);
+    assert.equal(b.restart().step().device_fault_latched, 'overtemp');
+});
+
+test('Mémoire Shelly illisible, inhibition indépendante', () => {
+    const b = createBench();
+    b.inspect('Script.storage.setItem("deviceFault", "{")');
+    const next = b.restart();
+    const p = next.step(blindSample);
+    assert.equal(p.device_storage_valid, 0);
+    assert.equal(p.retry_storage_valid, 1);
+    assert.equal(p.power_storage_valid, 1);
+    next.commands[0].reply();
+    checkRetry(next, criticalSample, 0);
+});
+
+for (const deviceFirst of [true, false]) {
+    test('Indépendance des deux acquittements, Shelly en premier=' + deviceFirst, () => {
+        const { b } = storedFault(noPower);
+        const next = b.restart();
+        next.step(fault);
+        const p = next.step();
+        const power = { ackPowerFault: { session: p.manual_session, revision: p.power_fault_revision } };
+        next.send(deviceFirst ? deviceAck(p) : power);
+        const q = next.step();
+        assert.equal(q.device_fault_latched, deviceFirst ? null : 'overtemp');
+        assert.equal(q.power_fault_latched, deviceFirst ? 'NO_POWER' : null);
+        next.send(deviceFirst ? power : deviceAck(p));
+        const r = next.restart().step();
+        assert.equal(r.power_fault_latched, null);
+        assert.equal(r.device_fault_latched, null);
+    });
+}
+
+test('Acquittement Shelly sans réarmement de la tentative consommée', () => {
+    const b = consumedRetry();
+    b.step(fault);
+    const p = b.step({ errors: [] });
+    b.send(deviceAck(p));
+    const q = b.restart().step(criticalSample);
+    assert.equal(q.device_fault_latched, null);
+    assert.equal(q.retry_simulated, 1);
+});
