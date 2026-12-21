@@ -484,7 +484,10 @@ function recordRelayRead(cycle, sequence, component, powerW, overdueReadSequence
 
     // Mémorisation d'une observation conforme
     if (sequence === relayCommandSequence && !relayCommandError && relayObserved !== null && relayObserved === relayCommandTarget)
-		relayMatchedSequence = sequence;
+        relayMatchedSequence = sequence;
+    // Sortie conforme observée après dépassement RPC, avant acquittement
+    else if (observation === "MATCH")
+        relayMatchedSequence = overdueReadSequence;
 
     // Transition électrique sans nouvelle commande identifiée
     return comparable && relayObserved !== null && relayObserved !== previousOutput;
