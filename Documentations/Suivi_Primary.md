@@ -4,7 +4,7 @@
 
 Référence de simulation [B5.3.5.3.10.5.4.6.21.3](https://github.com/nephilim667/Stove-Regulation/blob/857d6db5a74097d6459b7c2492494203528a4ea8/src/Primary.js) · [189 tests réussis dans GitHub Actions](https://github.com/nephilim667/Stove-Regulation/actions/runs/50866988297). La reprise reste simulée. La mise en production et la nouvelle interface de maintenance sont à venir.
 
-**Édition 0.1.15** · [Architecture et flux](./Primary_Architecture_et_flux_v0.1.15_FR.pdf) · [Cahier mathématique](./Primary_Cahier_mathematique_v0.1.15_FR.pdf). À chaque évolution fonctionnelle documentée, mettre les deux PDF à jour avec les diagrammes et les références du code.
+**Édition 0.1.16** · [Architecture et flux](./Primary_Architecture_et_flux_v0.1.16_FR.pdf) · [Cahier mathématique](./Primary_Cahier_mathematique_v0.1.16_FR.pdf). À chaque évolution fonctionnelle documentée, mettre les deux PDF à jour avec les diagrammes et les références du code.
 
 | Étape | Comportement vérifié sur le banc |
 | --- | --- |
@@ -19,6 +19,12 @@ Référence de simulation [B5.3.5.3.10.5.4.6.21.3](https://github.com/nephilim66
 Le [schéma simplifié](./Circuit_hydraulique_v0.1.15_FR.png) reprend le croquis de l’installation. Sur le primaire, le départ vers le ballon comporte une dérivation chaude vers la V3V. Le retour du ballon arrive à la seconde entrée. La sortie mélangée rejoint le poêle. Sur le secondaire, les radiateurs sont raccordés au ballon par un départ et un retour distincts.
 
 Les fiches A44 et C38 (page R6 de chaque PDF) décrivent respectivement les raccordements et le bilan de mélange. Le modèle thermique ne permet pas de déduire le débit à partir de la seule position de vanne. Le schéma des échanges RPC du README reste séparé du circuit d’eau.
+
+### Convention de position de la V3V
+
+Les [trois vues de la vanne](./V3V_positions_v0.1.16_FR.png) complètent le schéma général. À 0 %, la V3V ferme le retour ballon et permet la recirculation. Entre les deux butées, les deux voies alimentent le retour du poêle. À 100 %, elle ferme la dérivation chaude et admet le retour du ballon. Ces positions décrivent le montage fourni, sans présumer du débit effectif.
+
+Les fiches A45 et C39 (R7) distinguent la position demandée, la position rapportée et la fraction du débit issue du ballon. Pour les relevés HA, conserver cette distinction entre l’indice dans `CONFIG.Steps`, la consigne en pourcentage et `cover.current_pos`.
 
 ## Décisions fonctionnelles
 

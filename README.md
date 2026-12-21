@@ -37,6 +37,20 @@ Chaque module exécute son propre script. Les modules échangent des états sur 
 
 Ce schéma reprend le croquis du 21 décembre 2026. Les flèches indiquent le sens de circulation. Les hauteurs des piquages, les positions des circulateurs et des sondes, les liaisons électriques et les organes de sécurité sont omis.
 
+### Les trois positions de la V3V
+
+Sur cette installation, **ouvrir la vanne augmente le passage côté retour du ballon**. La sortie commune est toujours dirigée vers le poêle.
+
+![Recirculation à 0 %, mélange en position intermédiaire et passage par le ballon à 100 %](./Documentations/V3V_positions_v0.1.16_FR.png)
+
+| Position | Trajet de l’eau en circulation |
+| --- | --- |
+| **0 % · Recirculation** | La voie du retour ballon est fermée. L’eau du départ chaud revient au poêle par la dérivation. |
+| **Entre 0 et 100 % · Mélange** | Le départ se partage entre le ballon et la dérivation. Le retour du ballon et l’eau de la dérivation se mélangent dans la V3V. |
+| **100 % · Ouverture totale** | La dérivation chaude est fermée. Le départ va au ballon et le retour du ballon traverse la V3V vers le poêle. |
+
+Le trait noir marque la voie fermée. Les dessins montrent les trajets idéaux du primaire. [V3V.js](./src/V3V.js) envoie la position demandée par `Cover.GoToPosition` et lit la position rapportée dans `cover.current_pos`. Une position de 30 % ne permet pas de conclure que 30 % du débit provient du ballon.
+
 ### Échanges entre les scripts
 
 Chaque flèche va du script qui interroge vers le module interrogé.
@@ -138,14 +152,16 @@ Pour reproduire la revue de l’itération .8, utiliser [Primary v2.1.3.js à ce
 
 ## Documentation
 
-### Édition 0.1.15 du 21 décembre 2026
+### Édition 0.1.16 du 21 décembre 2026
 
-- [Architecture et flux de décision](./Documentations/Primary_Architecture_et_flux_v0.1.15_FR.pdf) — 130 pages. Fiches A40 à A44 sur le démarrage, les réponses RPC, la maintenance, la reprise simulée et le circuit hydraulique (R6).
-- [Cahier mathématique](./Documentations/Primary_Cahier_mathematique_v0.1.15_FR.pdf) — 54 pages. Fiches C34 à C38 sur le filtrage, la continuité, les défauts de puissance, le réarmement et le bilan de mélange de la V3V (R6).
+- [Architecture et flux de décision](./Documentations/Primary_Architecture_et_flux_v0.1.16_FR.pdf) — 131 pages. Fiches A40 à A45 sur le démarrage, les réponses RPC, la maintenance, la reprise simulée, le circuit hydraulique (R6) et les positions de la V3V (R7).
+- [Cahier mathématique](./Documentations/Primary_Cahier_mathematique_v0.1.16_FR.pdf) — 55 pages. Fiches C34 à C39 sur le filtrage, la continuité, les défauts de puissance, le réarmement, le bilan de mélange (R6) et la relation entre position, débit et température (R7).
 
-Dans les deux PDF, les pages R1 à R6 présentent la .21.3 et le circuit associé. Les pages suivantes conservent les fiches historiques et leur pagination d’origine. Pour chaque mise à jour documentaire liée à une décision fonctionnelle, revoir ensemble les deux PDF, le [suivi de travail](./Documentations/Suivi_Primary.md) et les diagrammes concernés.
+Dans les deux PDF, les pages R1 à R7 présentent la .21.3 et le circuit associé. Les pages suivantes conservent les fiches historiques et leur pagination d’origine. Pour chaque mise à jour documentaire liée à une décision fonctionnelle, revoir ensemble les deux PDF, le [suivi de travail](./Documentations/Suivi_Primary.md) et les diagrammes concernés.
 
-Édition précédente 0.1.14 — [Architecture](./Documentations/Primary_Architecture_et_flux_v0.1.14_FR.pdf) · [Mathématiques](./Documentations/Primary_Cahier_mathematique_v0.1.14_FR.pdf).
+Édition précédente 0.1.15 — [Architecture](./Documentations/Primary_Architecture_et_flux_v0.1.15_FR.pdf) · [Mathématiques](./Documentations/Primary_Cahier_mathematique_v0.1.15_FR.pdf).
+
+Édition 0.1.14 — [Architecture](./Documentations/Primary_Architecture_et_flux_v0.1.14_FR.pdf) · [Mathématiques](./Documentations/Primary_Cahier_mathematique_v0.1.14_FR.pdf).
 
 ### Édition historique 0.1.13
 
