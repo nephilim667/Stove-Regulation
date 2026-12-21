@@ -2,7 +2,9 @@
 
 ## Point de reprise du 21 décembre 2026
 
-Référence de simulation [B5.3.5.3.10.5.4.6.21.2](https://github.com/nephilim667/Stove-Regulation/blob/3240e6db1c23e0a23e0966d6c05834f15a4d7e48/src/Primary.js) · [170 tests réussis dans GitHub Actions](https://github.com/nephilim667/Stove-Regulation/actions/runs/50851495929). La reprise reste simulée. La mise en production et la nouvelle interface de maintenance sont à venir. Les PDF et les 39 diagrammes 0.1.13 restent des instantanés historiques.
+Référence de simulation [B5.3.5.3.10.5.4.6.21.3](https://github.com/nephilim667/Stove-Regulation/blob/857d6db5a74097d6459b7c2492494203528a4ea8/src/Primary.js) · [189 tests réussis dans GitHub Actions](https://github.com/nephilim667/Stove-Regulation/actions/runs/50866988297). La reprise reste simulée. La mise en production et la nouvelle interface de maintenance sont à venir.
+
+**Édition 0.1.14** · [Architecture et flux](./Primary_Architecture_et_flux_v0.1.14_FR.pdf) · [Cahier mathématique](./Primary_Cahier_mathematique_v0.1.14_FR.pdf). À chaque évolution fonctionnelle documentée, mettre les deux PDF à jour avec les diagrammes et les références du code.
 
 | Étape | Comportement vérifié sur le banc |
 | --- | --- |
@@ -10,6 +12,7 @@ Référence de simulation [B5.3.5.3.10.5.4.6.21.2](https://github.com/nephilim66
 | [.20](https://github.com/nephilim667/Stove-Regulation/commit/a24e6070668ef82b7ef8341458deaad90c13cfdb) | Avec températures valides et état de sortie absent, la branche critique autorise une demande ON à faible ΔT. Le défaut Shelly connu bloque la marche. L’urgence MQTT peut précéder la première lecture. |
 | [.21.1](https://github.com/nephilim667/Stove-Regulation/commit/dc3e4fb721935c86a3245a206b9021c2dfa1ccd0) | Pendant l’attente RPC, une série exploitable après dépassement permet de confirmer un défaut électrique. Une rupture relance la temporisation. |
 | [.21.2](https://github.com/nephilim667/Stove-Regulation/blob/3240e6db1c23e0a23e0966d6c05834f15a4d7e48/src/Primary.js#L485-L490) | Un seul `MATCH` qualifié après dépassement mémorise la conformité de la sortie pour cette commande. Après acquittement réussi et lecture actualisée contraire, le diagnostic devient `CHANGED`. Sans conformité préalable, il reste `MISMATCH`. |
+| [.21.3](https://github.com/nephilim667/Stove-Regulation/commit/857d6db5a74097d6459b7c2492494203528a4ea8) | Réarmement automatique après retour stable. Le défaut mémorisé et les inhibitions restent indépendants. |
 
 ## Décisions fonctionnelles
 
@@ -19,7 +22,7 @@ Le Shelly régule localement, y compris si Home Assistant ou MQTT est indisponib
 | --- | --- | --- |
 | Réponse RPC | Shelly | Termine la transaction correspondante avec succès ou erreur. Une observation conforme ne fabrique jamais cette réponse. |
 | Rétablissement électrique confirmé | Primaire | Lève le défaut actif. Le défaut mémorisé reste enregistré. |
-| Réarmement fonctionnel | Primaire, cible .21.3 | Rend une tentative simulée disponible pour un épisode ultérieur après retour stable à la normale. Chaque inhibition reste applicable. |
+| Réarmement fonctionnel | Primaire, .21.3 | Rend une tentative simulée disponible pour un épisode ultérieur après retour stable à la normale. Chaque inhibition reste applicable. |
 | Acquittement du défaut mémorisé | Utilisateur via la future interface HA | Après vérification et intervention si nécessaire, demande au primaire de lever la mémoire locale. L’historique de l’incident doit rester consultable. |
 
 ### Défaut électrique et intervention humaine
@@ -44,9 +47,9 @@ flowchart TD
 
 Le [gestionnaire MQTT](https://github.com/nephilim667/Stove-Regulation/blob/3240e6db1c23e0a23e0966d6c05834f15a4d7e48/src/Primary.js#L1586-L1595) existe déjà. [ackPowerFault](https://github.com/nephilim667/Stove-Regulation/blob/3240e6db1c23e0a23e0966d6c05834f15a4d7e48/src/Primary.js#L707-L725) contrôle la session, la révision, le stockage, le défaut mémorisé, l’absence de défaut actif et de commande en attente, la séquence de lecture et le diagnostic électrique (`OFF` ou `POWER_DETECTED`). La sauvegarde doit réussir. La future carte attendra le retour du primaire avant d’afficher le succès. Une panne de HA laisse le défaut mémorisé et son inhibition en place.
 
-Le défaut interne du Shelly (`relayDeviceError`) et la mémoire électrique (`powerFaultLatched`) sont distincts. L’acquittement de la seconde ne remet pas à zéro `retryDeviceErrorSeen`. En .21.2, ce témoin et `emergencyRetryUsed` restent positionnés jusqu’au redémarrage du script. Le défaut électrique mémorisé, lui, est restauré depuis le stockage si celui-ci est valide.
+Le défaut interne du Shelly (`relayDeviceError`) et la mémoire électrique (`powerFaultLatched`) sont distincts. L’acquittement de la seconde ne remet pas à zéro `retryDeviceErrorSeen`. En .21.3, ce témoin reste positionné jusqu’au redémarrage du script. Le réarmement ne réinitialise que `emergencyRetryUsed`. Le défaut électrique mémorisé, lui, est restauré depuis le stockage si celui-ci est valide.
 
-### Une tentative simulée par épisode, cible .21.3
+### Une tentative simulée par épisode, .21.3
 
 ```mermaid
 flowchart TD
@@ -63,7 +66,9 @@ flowchart TD
 
 Les urgences superposées forment un seul épisode. [hasActiveEmergency](https://github.com/nephilim667/Stove-Regulation/blob/3240e6db1c23e0a23e0966d6c05834f15a4d7e48/src/Primary.js#L997-L1005) couvre l’urgence manuelle, le défaut d’acquisition, le départ critique et l’urgence thermique calculée. Attendre la disparition de toutes les causes, une lecture courante, une transaction résolue sans erreur, une sortie cohérente avec la régulation et la puissance, sans défaut actif. Une lecture indisponible interrompt la validation.
 
-[observeEmergencyRetry](https://github.com/nephilim667/Stove-Regulation/blob/3240e6db1c23e0a23e0966d6c05834f15a4d7e48/src/Primary.js#L1051-L1065) ne commande aucune sortie. Le réarmement ne doit ni effacer un défaut ni contourner les inhibitions. La durée de stabilité et le traitement d’un défaut matériel passé restent à valider. Avant toute reprise réelle, traiter aussi le redémarrage du script pendant une urgence.
+[observeEmergencyRetry](https://github.com/nephilim667/Stove-Regulation/blob/857d6db5a74097d6459b7c2492494203528a4ea8/src/Primary.js#L1058-L1091) ne commande aucune sortie. Le premier cycle cohérent fixe l’origine. Si le temps écoulé atteint une à deux périodes incluses (10 à 20 s par défaut), la simulation se réarme. Un dépassement de deux périodes ou un recul de l’horloge relance la mesure. Toute nouvelle urgence ou commande annule la temporisation. Une anomalie active empêche le réarmement. Un défaut mémorisé ou un défaut Shelly précédemment observé interdit la tentative même après réarmement.
+
+La simulation exige une urgence manuelle ou thermique calculée. Le départ critique brut seul et le défaut d’acquisition empêchent le réarmement, sans suffire à déclencher la tentative. Avant toute reprise réelle, traiter le redémarrage pendant un épisode et le devenir de l’inhibition matérielle.
 
 ## Ce que permettent les diagnostics RPC
 
@@ -119,9 +124,8 @@ Le [banc logiciel](../simulator/README.md) mesure les commandes émises. Il ne v
 
 ## Ordre de travail
 
-1. **.21.3** — simuler la fin d’épisode et le réarmement. Vérifier les urgences superposées, les pertes de lecture et la persistance des inhibitions.
-2. **.22** — croiser démarrage, urgence, défauts et réponses tardives. Contrôler l’absence de doublons et comparer les décisions aux traces thermiques avant la mise en production.
-3. **Après mise en production du script** — ouvrir le chantier Home Assistant décrit ci-dessous.
+1. **.22** — croiser démarrage, urgence, défauts et réponses tardives. Contrôler l’absence de doublons et comparer les décisions aux traces thermiques avant la mise en production.
+2. **Après mise en production du script** — ouvrir le chantier Home Assistant décrit ci-dessous.
 
 Le compactage Python et la génération de `dist/` restent séparés de la régulation. L’adaptation des réglages selon le bois brûlé fera l’objet d’un travail ultérieur.
 
