@@ -1201,3 +1201,81 @@ test('Stockage de défaut illisible au démarrage, aucune tentative simulée', (
     assert.equal(next.step(criticalSample).retry_simulated, 0);
     assert.deepEqual(targets(next), [true]);
 });
+
+// .22.1 — persistance et vérification des écritures de la tentative simulée.
+function trackRetryWrites(b) {
+    b.inspect(`
+        let writes = [];
+        let originalSet = Script.storage.setItem;
+        Script.storage.setItem = function(key, value) {
+            if (key === "retryUsed") writes.push(value);
+            return originalSet(key, value);
+        };
+    `);
+}
+
+for (const reboot of [false, true]) {
+    test('Tentative consommée restaurée en urgence, reboot=' + reboot, () => {
+        const b = consumedRetry().restart({ reboot });
+        trackRetryWrites(b);
+        const first = b.step(criticalSample);
+        assert.equal(first.retry_storage_valid, 1);
+        assert.equal(first.retry_simulated, 1);
+        b.commands[0].reply();
+        checkRetry(b, criticalSample, 1);
+        assert.equal(b.inspect('writes.length'), 0);
+        assert.equal(b.inspect('Script.storage.getItem("retryUsed")'), '1');
+    });
+
+    test('Nouvelle période stable complète après reprise, reboot=' + reboot, () => {
+        const b = consumedRetry();
+        checkRetry(b, retryOn, 1);
+        const next = b.restart({ reboot });
+        assert.equal(next.step().retry_simulated, 1);
+        assert.equal(next.step().retry_simulated, 0);
+        assert.equal(next.inspect('Script.storage.getItem("retryUsed")'), '0');
+        assert.equal(next.restart({ reboot }).step().retry_simulated, 0);
+    });
+}
+
+test('Tentative illisible, démarrage aveugle préservé', () => {
+    const b = createBench();
+    b.inspect('Script.storage.setItem("retryUsed","x")');
+    const next = b.restart();
+    const p = next.step(blindSample);
+    assert.equal(p.retry_storage_valid, 0);
+    assert.equal(p.power_storage_valid, 1);
+    next.commands[0].reply();
+    checkRetry(next, criticalSample, 0);
+});
+
+for (const action of ['throw Error()', 'return']) {
+    test('Échec de consommation, setItem ' + action, () => {
+        const b = pendingCriticalStart();
+        b.commands[0].reply();
+        b.inspect('Script.storage.setItem = function(){' + action + '}');
+        const p = checkRetry(b, criticalSample, 0);
+        assert.equal(p.retry_storage_valid, 0);
+        assert.equal(p.power_storage_valid, 1);
+    });
+}
+
+test('Échec du réarmement, consommation conservée', () => {
+    const b = consumedRetry();
+    b.inspect('Script.storage.setItem = function(){}');
+    checkRetry(b, retryOn, 1);
+    assert.equal(checkRetry(b, retryOn, 1).retry_storage_valid, 0);
+    assert.equal(b.restart().step().retry_simulated, 1);
+});
+
+test('Deux écritures par cycle complet', () => {
+    const b = createBench();
+    trackRetryWrites(b);
+    b.step();
+    b.send(emergency);
+    b.commands[0].reply();
+    for (let i = 0; i < 5; i++) checkRetry(b, {}, 1);
+    b.send(endEmergency);
+    for (let i = 0; i < 5; i++) checkRetry(b, retryOn, i === 0 ? 1 : 0);
+    assert.equal(b.inspect('writes.join(",")'), '1,0');
+});
