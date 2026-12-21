@@ -439,21 +439,6 @@ function recordRelayRead(cycle, sequence, component, powerW, overdueReadSequence
     // État électrique observé
     relayObserved = component && typeof component.output === "boolean" ? component.output : null;
 
-    // Qualification de l'observation électrique
-    let previousFault = powerFaultActive;
-    updatePowerDiagnostic(powerW);
-
-    // Journalisation des transitions électriques
-    if (previousFault !== powerFaultActive || lastPowerDiagnostic !== powerDiagnostic) {
-        lastPowerDiagnostic = powerDiagnostic;
-
-        smartLog("POWER | cycle=" + cycle +
-            " | diag=" + powerDiagnostic +
-            " | active=" + powerFaultActive +
-            " | latched=" + powerFaultLatched +
-            " | rev=" + powerFaultRevision +
-            " | storage=" + powerStorageValid);
-    }
     // Origine de la dernière commande connue
     relaySource = component && typeof component.source === "string" ? component.source : null;
     // Erreurs signalées par le composant physique
@@ -480,6 +465,22 @@ function recordRelayRead(cycle, sequence, component, powerW, overdueReadSequence
     }
     else
         overdueObservationCount = 0;
+    
+    // Qualification de l'observation électrique
+    let previousFault = powerFaultActive;
+    updatePowerDiagnostic(powerW);
+
+    // Journalisation des transitions électriques
+    if (previousFault !== powerFaultActive || lastPowerDiagnostic !== powerDiagnostic) {
+        lastPowerDiagnostic = powerDiagnostic;
+
+        smartLog("POWER | cycle=" + cycle +
+            " | diag=" + powerDiagnostic +
+            " | active=" + powerFaultActive +
+            " | latched=" + powerFaultLatched +
+            " | rev=" + powerFaultRevision +
+            " | storage=" + powerStorageValid);
+    }
 
     // Mémorisation d'une observation conforme
     if (sequence === relayCommandSequence && !relayCommandError && relayObserved !== null && relayObserved === relayCommandTarget)
@@ -549,11 +550,16 @@ function resetPowerCandidate() {
 function updatePowerDiagnostic(powerW) {
     powerDiagnostic = getPowerDiagnostic(relayObserved, powerW);
 
-    // Observation inexploitable ou transaction en cours
-    if (powerDiagnostic === "UNKNOWN" || relayCommandPending || relayReadSequence !== relayCommandSequence) {
+    // En attente RPC, seules les lectures qualifiées après dépassement sont exploitables
+    let usable = relayCommandPending ? overdueObservationCount > 0 : relayReadSequence === relayCommandSequence;
+    if (powerDiagnostic === "UNKNOWN" || !usable) {
         resetPowerCandidate();
         return;
     }
+
+    // Une nouvelle série ne reprend pas la temporisation précédente
+    if (relayCommandPending && overdueObservationCount === 1)
+        resetPowerCandidate();
 
     // Identification d'une incohérence électrique
     let fault = powerDiagnostic === "NO_POWER" || powerDiagnostic === "UNEXPECTED_POWER";
