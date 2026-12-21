@@ -7,7 +7,7 @@ node --test simulator/primary.test.cjs
 node simulator/observations.cjs
 ```
 
-La première commande vérifie les assertions et renvoie un code non nul si une assertion échoue. La seconde affiche les deux cas encore en discussion, l’urgence MQTT avant la première réponse et le départ critique à faible ΔT. Le retour à 81 °C sert de comparaison au retour à 94 °C. Ces observations ne comptent pas comme tests réussis.
+La première commande vérifie les assertions et renvoie un code non nul si une assertion échoue. La seconde compare quatre observations à 60 s sans acquittement RPC après un départ critique. Elle affiche la sortie ON à 42 W et à 0 W, la sortie OFF à 0 W et le relais absent. Ces observations restent exploratoires.
 
 ## Reproduire une transaction
 
@@ -36,4 +36,4 @@ test('Lecture pendant une commande sans réponse', () => {
 
 Seul le primaire est exécuté. Le secondaire, les timers différés, le réseau, les sorties physiques et la persistance au redémarrage ne sont pas simulés. Le stockage est propre à chaque instance. Le banc ne reproduit ni les limites de mémoire du Shelly ni la dynamique hydraulique. Exécuter uniquement du code de confiance.
 
-En .18, le dépassement de 30 secondes est publié à la prochaine télémétrie. Il ne clôt pas la transaction et ne déclenche aucune réémission. En l’absence de nouvelle publication, aucun événement autonome ne signale le franchissement du seuil. Le [suivi du primaire](../Documentations/Suivi_Primary.md) détaille la continuité des lectures et fournit un essai reproductible du départ critique à faible ΔT.
+Depuis la .18, le dépassement de 30 secondes est publié à la prochaine télémétrie. Il ne clôt pas la transaction et ne déclenche aucune réémission. En l’absence de nouvelle publication, aucun événement autonome ne signale le franchissement du seuil. Le [suivi du primaire](../Documentations/Suivi_Primary.md) détaille la continuité des lectures et fournit un essai reproductible du départ critique à faible ΔT.
