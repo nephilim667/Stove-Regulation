@@ -882,3 +882,111 @@ for (const code of [0, -1]) {
         checkPowerFault(b, b.step(noPower), 'NO_POWER');
     });
 }
+
+// Conformité observée avant acquittement et diagnostic après réponse RPC.
+const relayDiagnostic = b => b.inspect('getRelayDiagnostic()');
+
+for (const target of [true, false]) {
+    for (const [ms, match, expected] of [
+        [29999, true, 'MISMATCH'],
+        [30000, true, 'CHANGED'],
+        [30000, false, 'MISMATCH']
+    ]) {
+        const on = match ? target : !target;
+        test('Mémoire RPC à ' + ms + ' ms, cible ' + target + ', sortie ' + on, () => {
+            const b = pendingTarget(target);
+            b.step({ on }, ms);
+            assert.equal(relayDiagnostic(b), 'PENDING');
+            b.commands.at(-1).reply();
+            assert.equal(relayDiagnostic(b), 'WAIT_READ');
+            b.step({ on: !target });
+            assert.equal(relayDiagnostic(b), expected);
+            assert.deepEqual(targets(b), target ? [true] : [true, false]);
+        });
+    }
+}
+
+test('Départ critique, quatre lectures conformes puis arrêt après acquittement tardif', () => {
+    const b = pendingCriticalStart();
+    let p;
+    for (let i = 0; i < 6; i++) p = b.step(powered);
+    assert.equal(p.relay_overdue_count, 4);
+    assert.equal(relayDiagnostic(b), 'PENDING');
+    b.commands[0].reply();
+    b.step(criticalSample);
+    assert.equal(relayDiagnostic(b), 'CHANGED');
+    assert.deepEqual(targets(b), [true]);
+});
+
+for (const [label, sample, expected] of [
+    ['défaut Shelly', { on: true, ...fault }, 'MISMATCH'],
+    ['relais absent', { relay: null }, 'MISMATCH'],
+    ['échec de lecture', lost, 'MISMATCH'],
+    ['sortie ON à 0 W', { on: true, power: 0 }, 'CHANGED']
+]) {
+    test('Mémoire de la sortie avant acquittement / ' + label, () => {
+        const b = runningRequest();
+        b.step(sample, 30000);
+        b.commands[0].reply();
+        b.step();
+        assert.equal(relayDiagnostic(b), expected);
+    });
+}
+
+test('Une réponse du cycle précédent ne valide pas la cible', () => {
+    const b = runningRequest();
+    b.begin(30000);
+    b.begin();
+    b.respond({ on: true });
+    b.respond();
+    b.commands[0].reply();
+    b.step();
+    assert.equal(relayDiagnostic(b), 'MISMATCH');
+});
+
+test('Une erreur RPC tardive reste prioritaire sur la conformité observée', () => {
+    const b = runningRequest();
+    b.step({ on: true }, 30000);
+    b.commands[0].reply(-1);
+    b.step();
+    assert.equal(relayDiagnostic(b), 'RPC_ERROR');
+});
+
+test('La commande OFF ne reprend pas la conformité de la commande ON précédente', () => {
+    const b = runningRequest();
+    b.step({ on: true }, 30000);
+    b.send({ isRunning: false });
+    assert.deepEqual(targets(b), [true, false]);
+    b.commands[0].reply();
+    assert.equal(relayDiagnostic(b), 'PENDING');
+    b.commands[1].reply();
+    b.step({ on: true });
+    assert.equal(relayDiagnostic(b), 'MISMATCH');
+});
+
+test('Une lecture en cours lors de la réponse RPC ne valide pas la cible', () => {
+    const b = runningRequest();
+    b.begin(30000);
+    b.commands[0].reply();
+    b.respond({ on: true });
+    b.step();
+    assert.equal(relayDiagnostic(b), 'MISMATCH');
+});
+
+test('Une perte de lecture conserve la conformité déjà observée', () => {
+    const b = runningRequest();
+    b.step({ on: true }, 30000);
+    b.step({ relay: null });
+    b.commands[0].reply();
+    b.step();
+    assert.equal(relayDiagnostic(b), 'CHANGED');
+});
+
+test('Après acquittement immédiat, la conformité reste mémorisée', () => {
+    const b = runningRequest();
+    b.commands[0].reply();
+    b.step({ on: true });
+    assert.equal(relayDiagnostic(b), 'MATCH');
+    b.step();
+    assert.equal(relayDiagnostic(b), 'CHANGED');
+});
