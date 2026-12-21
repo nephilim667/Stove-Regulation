@@ -656,6 +656,10 @@ for (const [label, sample, critical, running, expected] of [
     ['reprise logique à 0 W', { on: true, power: 0 }, 1, 1, []],
     ['défaut Shelly à faible ΔT', fault, 1, 0, []],
     ['relais absent à faible ΔT, marche unique', { relay: null }, 1, 1, [true]],
+    ['relais absent à fort ΔT, marche unique', { inlet: 81, relay: null }, 1, 1, [true]],
+    ['puissance seule sans état de sortie', { relay: { apower: 42 } }, 1, 1, [true]],
+    ['défaut sans état de sortie', { relay: { errors: ['overtemp'] } }, 1, 0, []],
+    ['retour invalide et relais absent', { inlet: null, relay: null }, 1, 0, []],
     ['retour invalide', { inlet: null }, 1, 0, []]
 ]) {
     test('Départ brut / ' + label, () => {
@@ -691,5 +695,72 @@ test('Départ critique, seule la lecture du cycle courant déclenche la marche',
     b.respond(criticalSample);
     assert.deepEqual(targets(b), []);
     b.respond(criticalSample);
+    assert.deepEqual(targets(b), [true]);
+});
+
+// Urgence avec état du relais indisponible.
+const blindSample = { ...criticalSample, relay: null };
+
+test('Sans relais ni demande thermique, aucune marche', () => {
+    const b = createBench();
+    assert.equal(b.step({ relay: null }).relay_read_status, 'UNKNOWN');
+    assert.deepEqual(targets(b), []);
+});
+
+test('Échec complet de lecture puis départ critique sans relais', () => {
+    const b = createBench();
+    b.step(lost);
+    assert.deepEqual(targets(b), []);
+    b.step(blindSample);
+    assert.deepEqual(targets(b), [true]);
+});
+
+for (const inlet of [94, 81]) {
+    test('Défaut mémorisé puis relais absent à ' + (96 - inlet) + ' °C de ΔT', () => {
+        const b = createBench();
+        b.step(fault);
+        const p = b.step({ ...blindSample, inlet });
+        assert.equal(p.relay_device_error, 'overtemp');
+        assert.equal(p.running, 0);
+        assert.deepEqual(targets(b), []);
+        b.step({ ...criticalSample, inlet });
+        assert.deepEqual(targets(b), [true]);
+    });
+}
+
+test('Relais absent à faible ΔT, attendre la réponse du cycle courant', () => {
+    const b = createBench();
+    b.begin();
+    b.respond(blindSample);
+    assert.deepEqual(targets(b), []);
+    b.respond(blindSample);
+    assert.deepEqual(targets(b), [true]);
+});
+
+test('Urgence MQTT avant première lecture, aucune répétition au départ critique', () => {
+    const b = createBench();
+    b.send(emergency);
+    assert.deepEqual(targets(b), [true]);
+    b.step(blindSample);
+    assert.deepEqual(targets(b), [true]);
+});
+
+test('Relais déjà ON puis lecture perdue pendant le départ critique, aucun ordre', () => {
+    const b = createBench();
+    b.step({ ...criticalSample, on: true });
+    const p = b.step(blindSample);
+    assert.equal(p.running, 1);
+    assert.deepEqual(targets(b), []);
+});
+
+test('Marche sans observation, retour ON puis perte de lecture, arrêt MQTT refusé', () => {
+    const b = createBench();
+    const p = b.step(blindSample);
+    assert.equal(p.relay, null);
+    assert.deepEqual(targets(b), [true]);
+    b.commands[0].reply(0);
+    b.step({ ...criticalSample, on: true });
+    b.step(blindSample, 600000);
+    b.send({ isRunning: false });
     assert.deepEqual(targets(b), [true]);
 });
