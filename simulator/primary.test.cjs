@@ -764,3 +764,121 @@ test('Marche sans observation, retour ON puis perte de lecture, arrêt MQTT refu
     b.send({ isRunning: false });
     assert.deepEqual(targets(b), [true]);
 });
+
+// Qualification de la puissance après dépassement RPC, sans réémission.
+const noPower = { ...criticalSample, on: true, power: 0 };
+const powered = { ...noPower, power: 42 };
+const unexpectedPower = { ...powered, on: false };
+
+function pendingCriticalStart() {
+    const b = createBench();
+    b.step(blindSample);
+    assert.deepEqual(targets(b), [true]);
+    return b;
+}
+
+function checkPowerFault(b, packet, active = null) {
+    assert.equal(packet.power_fault_active, active);
+    assert.equal(packet.retry_simulated, 0);
+    assert.deepEqual(targets(b), [true]);
+}
+
+for (const [label, sample, expected] of [
+    ['ON à 0 W', noPower, 'NO_POWER'],
+    ['OFF à 42 W', unexpectedPower, 'UNEXPECTED_POWER'],
+    ['ON à 42 W', powered, null],
+    ['OFF à 0 W', criticalSample, null],
+    ['relais absent', blindSample, null]
+]) {
+    test('Puissance sans acquittement à 49 999 puis 50 000 ms / ' + label, () => {
+        const b = pendingCriticalStart();
+        // Lectures juste avant et au seuil RPC, puis juste avant la confirmation.
+        for (const ms of [10000, 10000, 9999, 1, 10000, 9999])
+            checkPowerFault(b, b.step(sample, ms));
+        const p = b.step(sample, 1);
+        checkPowerFault(b, p, expected);
+        assert.equal(p.power_fault_latched, expected);
+        assert.equal(p.relay_command_pending_ms, 50000);
+        const next = b.step(sample);
+        checkPowerFault(b, next, expected);
+        assert.equal(next.power_fault_revision, p.power_fault_revision);
+    });
+}
+
+for (const [label, sample] of [
+    ['échec RPC', lost],
+    ['relais absent', blindSample],
+    ['puissance absente', { ...noPower, power: null }],
+    ['puissance négative', { ...noPower, power: -1 }],
+    ['puissance normale', powered],
+    ['inversion de sortie', unexpectedPower],
+    ['défaut Shelly mémorisé', { ...noPower, ...fault }]
+]) {
+    test('Interruption de la qualification sans acquittement / ' + label, () => {
+        const b = pendingCriticalStart();
+        b.step(noPower, 30000);
+        b.step(noPower);
+        checkPowerFault(b, b.step(sample));
+        checkPowerFault(b, b.step(noPower));
+        checkPowerFault(b, b.step(noPower));
+        const p = b.step(noPower);
+        checkPowerFault(b, p, sample.errors ? null : 'NO_POWER');
+        assert.equal(p.relay_device_error, sample.errors ? 'overtemp' : null);
+    });
+}
+
+for (const ms of [20000, 20001]) {
+    test('Continuité du défaut de puissance après un intervalle de ' + ms + ' ms', () => {
+        const b = pendingCriticalStart();
+        b.step(noPower, 30000);
+        checkPowerFault(b, b.step(noPower, ms), ms === 20000 ? 'NO_POWER' : null);
+    });
+}
+
+test('Une lecture lancée avant le seuil RPC ne démarre pas la temporisation électrique', () => {
+    const b = pendingCriticalStart();
+    b.begin(29999);
+    b.advance(10001);
+    checkPowerFault(b, b.respond(noPower));
+    checkPowerFault(b, b.step(noPower));
+    checkPowerFault(b, b.step(noPower));
+    checkPowerFault(b, b.step(noPower), 'NO_POWER');
+});
+
+test('Un cycle manquant impose une nouvelle temporisation électrique', () => {
+    const b = pendingCriticalStart();
+    b.step(noPower, 30000);
+    b.begin();
+    b.begin();
+    checkPowerFault(b, b.respond(noPower, 1));
+    b.respond(noPower);
+    checkPowerFault(b, b.step(noPower));
+    checkPowerFault(b, b.step(noPower), 'NO_POWER');
+});
+
+test('Rétablissement sans acquittement, conservation du défaut mémorisé', () => {
+    const b = pendingCriticalStart();
+    b.step(noPower, 30000);
+    checkPowerFault(b, b.step(noPower, 20000), 'NO_POWER');
+    checkPowerFault(b, b.step(powered), 'NO_POWER');
+    const p = b.step(powered, 20000);
+    checkPowerFault(b, p);
+    assert.equal(p.power_fault_latched, 'NO_POWER');
+    assert.equal(p.power_fault_revision, 1);
+});
+
+for (const code of [0, -1]) {
+    test('Réponse tardive pendant une lecture de puissance, code ' + code, () => {
+        const b = pendingCriticalStart();
+        b.step(noPower, 30000);
+        b.step(noPower);
+        b.begin();
+        b.commands[0].reply(code);
+        const p = b.respond(noPower);
+        checkPowerFault(b, p);
+        assert.equal(p.relay_command_pending_ms, null);
+        checkPowerFault(b, b.step(noPower));
+        checkPowerFault(b, b.step(noPower));
+        checkPowerFault(b, b.step(noPower), 'NO_POWER');
+    });
+}
