@@ -166,7 +166,12 @@ let overdueLastReadMs = 0;
 let emergencyRetryUsed = false;
 let retryStorageValid = false;
 let retryRecoverySinceMs = null;
-let retryDeviceErrorSeen = false;
+
+// --- MÉMORISATION DU DÉFAUT MATÉRIEL ---
+let deviceFaultLatched = null;
+let deviceFaultRevision = 0;
+let deviceStorageValid = false;
+let deviceReadClear = false;
 
 // --- MÉMORISATION DU DERNIER DIAGNOSTIC JOURNALISÉ ---
 let lastRelayDiagnostic = null;
@@ -445,14 +450,18 @@ function recordRelayRead(cycle, sequence, component, powerW, overdueReadSequence
     relaySource = component && typeof component.source === "string" ? component.source : null;
     // Erreurs signalées par le composant physique
     relayErrors = component ? (component.errors || []) : null;
-    // Conservation du dernier défaut jusqu'à une lecture actuelle sans erreur
-    if (relayErrors && relayErrors.length > 0)
-        relayDeviceError = relayErrors[0];
-    else if (getRelayReadStatus() === "CURRENT" && (typeof component.errors === "undefined" || JSON.stringify(component.errors) === "[]"))
+    // Qualification d'une lecture actuelle sans erreur matérielle
+    deviceReadClear = getRelayReadStatus() === "CURRENT" && (typeof component.errors === "undefined" || JSON.stringify(component.errors) === "[]");
+    // Détection d'une nouvelle occurrence matérielle
+    if (relayErrors && relayErrors.length > 0) {
+        let code = relayErrors[0];
+        if (typeof code !== "string" || !code) code = "UNKNOWN";
+        if (relayDeviceError !== code) latchDeviceFault(code);
+
+        relayDeviceError = code;
+    } else if (deviceReadClear) {
         relayDeviceError = null;
-    // Mémorisation des erreurs matérielles observées
-    if (relayErrors && relayErrors.length > 0)
-        retryDeviceErrorSeen = true;
+    }
 
     // Série d'observations électriques après dépassement du délai RPC
     let observation = relayCommandPending ? getOverdueRelayObservation(overdueReadSequence) : null;
@@ -692,6 +701,82 @@ function saveRetry(used) {
     smartLog("RETRY | STORAGE_ERROR | Ecriture non confirmee");
 
     return false;
+}
+
+// --- RESTAURATION DU DÉFAUT MATÉRIEL ---
+function initDeviceFault() {
+    try {
+        let raw = Script.storage.getItem("deviceFault");
+        if (raw === null) return true;
+
+        let state = JSON.parse(raw);
+        // Validation de la révision
+        if (!state || !isPositiveInteger(state.rev) || state.rev > 2147483647) return false;
+        // Validation du défaut mémorisé
+        if (state.fault !== null && (typeof state.fault !== "string" || !state.fault)) return false;
+
+        deviceFaultRevision = state.rev;
+        deviceFaultLatched = state.fault;
+
+        return true;
+    } catch (e) {
+        return false;
+    }
+}
+
+// --- SAUVEGARDE DU DÉFAUT MATÉRIEL ---
+function saveDeviceFault(fault) {
+    try {
+        let raw = JSON.stringify({
+            rev: deviceFaultRevision,
+            fault: fault
+        });
+
+        Script.storage.setItem("deviceFault", raw);
+        // Vérification de l'écriture
+        if (Script.storage.getItem("deviceFault") === raw) return true;
+
+    } catch (e) {
+        // Écriture non confirmée.
+    }
+
+    deviceStorageValid = false;
+    smartLog("DEVICE | STORAGE_ERROR | Ecriture non confirmee");
+
+    return false;
+}
+
+// --- MÉMORISATION D'UN DÉFAUT MATÉRIEL ---
+function latchDeviceFault(fault) {
+    deviceFaultLatched = fault;
+
+    if (!deviceStorageValid) return;
+
+    // Protection contre le dépassement du compteur
+    if (deviceFaultRevision >= 2147483647) {
+        deviceStorageValid = false;
+        return;
+    }
+
+    deviceFaultRevision++;
+    saveDeviceFault(fault);
+}
+
+// --- ACQUITTEMENT DU DÉFAUT MATÉRIEL ---
+function ackDeviceFault(cmd) {
+    // Validation structurelle
+    if (!cmd || typeof cmd !== "object" || Object.keys(cmd).length !== 2) return false;
+    // Validation de la session et de la révision
+    if (manualSession === null || cmd.session !== manualSession || cmd.revision !== deviceFaultRevision) return false;
+    // Vérification de la mémoire du défaut
+    if (!deviceStorageValid || deviceFaultLatched === null) return false;
+    // Vérification de la disparition effective du défaut
+    if (getRelayReadStatus() !== "CURRENT" || !deviceReadClear || relayDeviceError !== null) return false;
+    // Persistance de l'acquittement
+    if (!saveDeviceFault(null)) return false;
+
+    deviceFaultLatched = null;
+    return true;
 }
 
 // --- RESTAURATION DU DÉFAUT ÉLECTRIQUE ---
@@ -1116,7 +1201,7 @@ function observeEmergencyRetry(readCycle, powerW) {
     }
 
     // Erreur matérielle observée ou absence de demande active
-    if (retryDeviceErrorSeen || !isRunning || (!isManualEmergency && !isEmergency)) return;
+    if (!deviceStorageValid || deviceFaultLatched !== null || !isRunning || (!isManualEmergency && !isEmergency)) return;
     // Observation courante et discordance confirmée
     if (readCycle !== loopCounter || getEmergencyDiagnostic(true) !== "RELAY_OFF") return;
     // Vérification de la dernière cible et de l'origine
@@ -1188,7 +1273,10 @@ function buildMonitoring(status, powerW, criticalOutletRaw, overdueReadSequence)
         relay_overdue_span_ms: overdue && overdueObservationCount > 0 ? overdueLastReadMs - overdueFirstReadMs : null, //*        
         retry_simulated: emergencyRetryUsed ? 1 : 0,                //*
         retry_storage_valid: retryStorageValid ? 1 : 0,
-        retry_device_error_seen: retryDeviceErrorSeen ? 1 : 0,      //*
+        retry_device_error_seen: deviceFaultLatched !== null ? 1 : 0,   //*
+        device_fault_latched: deviceFaultLatched,                   //*
+        device_fault_revision: deviceFaultRevision,                 //*
+        device_storage_valid: deviceStorageValid ? 1 : 0,           //*
         relay_valid: valid ? 1 : 0,                                 //*
         relay_mismatch: valid ? (relayObserved !== isRunning ? 1 : 0) : null,   //*
         relay_power_w: powerW,                                      //*
@@ -1639,6 +1727,11 @@ if (!powerStorageValid)
 else if (powerFaultLatched !== null)
     smartLog("POWER | RESTORED | fault=" + powerFaultLatched + " | rev=" + powerFaultRevision);
 
+// --- RESTAURATION DU DÉFAUT MATÉRIEL ---
+deviceStorageValid = initDeviceFault();
+if (!deviceStorageValid)
+    smartLog("DEVICE | STORAGE_ERROR | Restauration impossible");
+
 // --- LOGIQUE DE COMMANDE MQTT (CONTROLE IS_RUNNING) ---
 MQTT.subscribe(CONFIG.MqttControlTopic, function(topic, payload) {
     let data = parseJsonSafe(payload);
@@ -1655,6 +1748,16 @@ MQTT.subscribe(CONFIG.MqttControlTopic, function(topic, payload) {
     }
 
     let key = keys[0];
+
+    // --- ACQUITTEMENT DU DÉFAUT MATÉRIEL ---
+    if (key === "ackDeviceFault") {
+        smartLog("MQTT | ackDeviceFault | " +
+            (ackDeviceFault(data[key]) ? "OK" : "REFUS") +
+            " | rev=" + deviceFaultRevision);
+
+        return;
+    }
+
     // --- ACQUITTEMENT DU DÉFAUT ÉLECTRIQUE ---
     if (key === "ackPowerFault") {
         if (ackPowerFault(data[key]))
