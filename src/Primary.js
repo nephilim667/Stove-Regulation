@@ -164,7 +164,8 @@ let overdueLastReadMs = 0;
 
 // --- RÉCONCILIATION DES URGENCES ---
 let emergencyRetryUsed = false;
-let retryRecoverySinceMs = null;                                            // Début du retour stable hors urgence
+let retryStorageValid = false;
+let retryRecoverySinceMs = null;
 let retryDeviceErrorSeen = false;
 
 // --- MÉMORISATION DU DERNIER DIAGNOSTIC JOURNALISÉ ---
@@ -657,6 +658,42 @@ function sendRelayCommand(target) {
     Shelly.call("Switch.Set", { id: CONFIG.CirculatorRelayId, on: target }, onRelayCommandResult, relayCommandSequence);
 }
 
+// --- RESTAURATION DE LA TENTATIVE SIMULÉE ---
+function initRetry() {
+    try {
+        let raw = Script.storage.getItem("retryUsed");
+
+        if (raw !== null && raw !== "0" && raw !== "1") return false;
+
+        emergencyRetryUsed = raw === "1";
+
+        return true;
+    } catch (e) {
+        return false;
+    }
+}
+
+// --- ÉCRITURE VÉRIFIÉE AVANT CHANGEMENT D'ÉTAT ---
+function saveRetry(used) {
+    let raw = used ? "1" : "0";
+
+    try {
+        Script.storage.setItem("retryUsed", raw);
+
+        if (Script.storage.getItem("retryUsed") === raw) {
+            emergencyRetryUsed = used;
+            return true;
+        }
+    } catch (e) {
+        // Même inhibition en cas d'exception ou de relecture incohérente.
+    }
+
+    retryStorageValid = false;
+    smartLog("RETRY | STORAGE_ERROR | Ecriture non confirmee");
+
+    return false;
+}
+
 // --- RESTAURATION DU DÉFAUT ÉLECTRIQUE ---
 function initPowerFault() {
     try {
@@ -1056,6 +1093,8 @@ function enterAcquisitionFault() {
 
 // --- OBSERVATION DE LA RÉCONCILIATION D'URGENCE ---
 function observeEmergencyRetry(readCycle, powerW) {
+    if (!retryStorageValid) return;
+
     // Réarmement de la simulation après retour stable hors urgence
     if (emergencyRetryUsed) {
         if (hasActiveEmergency() || getRelayReadStatus() !== "CURRENT" || relayCommandError || relayDeviceError !== null || !powerStorageValid ||
@@ -1070,7 +1109,7 @@ function observeEmergencyRetry(readCycle, powerW) {
         if (retryRecoverySinceMs === null || now < retryRecoverySinceMs || now - retryRecoverySinceMs > 2 * period)
             retryRecoverySinceMs = now;
         else if (now - retryRecoverySinceMs >= period) {
-            emergencyRetryUsed = false;
+            saveRetry(false);
             retryRecoverySinceMs = null;
         }
         return;
@@ -1086,7 +1125,7 @@ function observeEmergencyRetry(readCycle, powerW) {
     if (powerW !== 0 || !powerStorageValid || powerFaultActive !== null || powerFaultLatched !== null) return;
 
     // Mémorisation de la tentative simulée
-    emergencyRetryUsed = true;
+    if (!saveRetry(true)) return;
     smartLog("SIMULATION | Urgence : tentative ON unique");
 }
 
@@ -1148,6 +1187,7 @@ function buildMonitoring(status, powerW, criticalOutletRaw, overdueReadSequence)
         relay_overdue_count: overdue ? overdueObservationCount : null, //*
         relay_overdue_span_ms: overdue && overdueObservationCount > 0 ? overdueLastReadMs - overdueFirstReadMs : null, //*        
         retry_simulated: emergencyRetryUsed ? 1 : 0,                //*
+        retry_storage_valid: retryStorageValid ? 1 : 0,
         retry_device_error_seen: retryDeviceErrorSeen ? 1 : 0,      //*
         relay_valid: valid ? 1 : 0,                                 //*
         relay_mismatch: valid ? (relayObserved !== isRunning ? 1 : 0) : null,   //*
@@ -1586,6 +1626,11 @@ function mainLoop() {
 
 // --- INITIALISATION DE LA SESSION DE CONTRÔLE MANUEL ---
 let manualSession = initManualSession();
+
+// --- RESTAURATION DE LA TENTATIVE SIMULÉE ---
+retryStorageValid = initRetry();
+if (!retryStorageValid)
+    smartLog("RETRY | STORAGE_ERROR | Restauration impossible");
 
 // --- RESTAURATION DU DÉFAUT ÉLECTRIQUE ---
 powerStorageValid = initPowerFault();
