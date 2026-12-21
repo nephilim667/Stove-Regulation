@@ -9,10 +9,10 @@ console.log('Urgence MQTT avant première réponse, commandes ON/OFF', early.com
 
 for (const inlet of [94, 81]) {
     const b = createBench();
-    const p = b.step({ out: 96, inlet, body: 47, on: false });
-    console.log('Premier cycle à 96 °C', {
+    const p = b.step({ out: 96, inlet, body: 47, relay: null });
+    console.log('Premier cycle à 96 °C sans switch:0', {
         delta: 96 - inlet,
-        critique: p.critical_outlet_active,
+        relais: p.priority_relay_case,
         commandes: b.commands.map(c => c.on)
     });
 }

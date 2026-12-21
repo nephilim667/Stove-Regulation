@@ -644,3 +644,52 @@ test('La limite porte sur chaque intervalle et laisse la durée cumulée dépass
     b.step({}, 19000);
     checkSpan(b.step({}, 19000), 3, 38000);
 });
+
+// Départ brut critique, sans acquittement ni changement implicite de sortie.
+const criticalSample = { out: 96, inlet: 94, body: 47, on: false };
+for (const [label, sample, critical, running, expected] of [
+    ['faible ΔT, marche au premier cycle', {}, 1, 1, [true]],
+    ['fort ΔT, une seule marche', { inlet: 81 }, 1, 1, [true]],
+    ['seuil inclus', { out: 95, inlet: 93 }, 1, 1, [true]],
+    ['sous le seuil à froid', { out: 94.9, inlet: 92.9 }, 0, 0, []],
+    ['reprise logique à 42 W', { on: true, power: 42 }, 1, 1, []],
+    ['reprise logique à 0 W', { on: true, power: 0 }, 1, 1, []],
+    ['défaut Shelly à faible ΔT', fault, 1, 0, []],
+    ['relais absent à faible ΔT', { relay: null }, 1, 0, []],
+    ['retour invalide', { inlet: null }, 1, 0, []]
+]) {
+    test('Départ brut / ' + label, () => {
+        const b = createBench();
+        for (let cycle = 1; cycle <= 18; cycle++) {
+            const p = b.step({ ...criticalSample, ...sample });
+            assert.equal(p.critical_outlet_active, critical, 'cycle ' + cycle);
+            assert.equal(p.running, running, 'cycle ' + cycle);
+            assert.deepEqual(targets(b), expected, 'cycle ' + cycle);
+        }
+    });
+}
+
+test('Départ critique immédiatement après 18 lectures froides', () => {
+    const b = createBench();
+    for (let i = 0; i < 18; i++) b.step({ out: 50, inlet: 48 });
+    assert.deepEqual(targets(b), []);
+    const p = b.step(criticalSample);
+    assert.equal(p.critical_outlet_active, 1);
+    assert.deepEqual(targets(b), [true]);
+});
+
+test('Départ critique avec régulation déjà active et relais OFF, aucune réémission', () => {
+    const b = runningRequest();
+    b.commands[0].reply(0);
+    b.step(criticalSample);
+    assert.deepEqual(targets(b), [true]);
+});
+
+test('Départ critique, seule la lecture du cycle courant déclenche la marche', () => {
+    const b = createBench();
+    b.begin();
+    b.respond(criticalSample);
+    assert.deepEqual(targets(b), []);
+    b.respond(criticalSample);
+    assert.deepEqual(targets(b), [true]);
+});
