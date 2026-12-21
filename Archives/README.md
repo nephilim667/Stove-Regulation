@@ -1,0 +1,19 @@
+# Archives de Stove-Regulation
+
+L’[édition courante](../README.md#documentation) et le [suivi du primaire](../Documentations/Suivi_Primary.md) restent dans `Documentations/`. Les versions ci-dessous désignent les éditions de la documentation. Pour reproduire un essai, utiliser la révision du script indiquée dans le document.
+
+| Édition | Date | Contenu |
+| --- | --- | --- |
+| [0.1.15](./Primary_Archives_2026-12-21_v0.1.15.zip) | 21 décembre 2026 | Architecture et flux, cahier mathématique et schéma du circuit hydraulique |
+| [0.1.14](./Primary_Archives_2026-12-21_v0.1.14.zip) | 21 décembre 2026 | Architecture et flux, cahier mathématique |
+| [0.1.13](./Primary_Archives_2026-12-19_v0.1.13.zip) | 19 décembre 2026 | Archive complète d’origine, dont les deux PDF et les 39 sources Mermaid A01 à A39 |
+
+## Contrôle d’intégrité
+
+Les empreintes SHA-256 portent sur les fichiers ZIP avant extraction.
+
+```text
+0d98c234605ccb366fb79a33cc029698f082cb2dc0bb234f390f6f59f184f31c  Primary_Archives_2026-12-21_v0.1.15.zip
+07f9a8a09c0336122059f974fa61ad4b013fc88e45a30849a1d72042b2749abb  Primary_Archives_2026-12-21_v0.1.14.zip
+af1ae06da4dd90a197487226369e168111417a4b2900864823959aaff82bc769  Primary_Archives_2026-12-19_v0.1.13.zip
+```

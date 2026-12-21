@@ -29,7 +29,7 @@ Chaque module exécute son propre script. Les modules échangent des états sur 
 
 ### Circuit hydraulique simplifié
 
-![Le départ chaud du poêle se divise vers le ballon et la V3V. La vanne mélange la dérivation chaude et le retour du ballon vers le poêle. Les radiateurs ont leur propre boucle sur le ballon.](./Documentations/Circuit_hydraulique_v0.1.15_FR.png)
+![Le départ chaud du poêle se divise vers le ballon et la V3V. La vanne mélange la dérivation chaude et le retour du ballon vers le poêle. Les radiateurs ont leur propre boucle sur le ballon.](./Documentations/figures/Circuit_hydraulique_FR.png)
 
 **Circuit primaire.** Le départ chaud du poêle rejoint le ballon tampon. Une dérivation en amont du ballon alimente la vanne trois voies (V3V). La vanne mélange l’eau chaude de cette dérivation avec l’eau qui revient du ballon. La sortie mélangée rejoint le poêle.
 
@@ -41,7 +41,7 @@ Ce schéma reprend le croquis du 21 décembre 2026. Les flèches indiquent le se
 
 Sur cette installation, **ouvrir la vanne augmente le passage côté retour du ballon**. La sortie commune est toujours dirigée vers le poêle.
 
-![Recirculation à 0 %, mélange en position intermédiaire et passage par le ballon à 100 %](./Documentations/V3V_positions_v0.1.16_FR.png)
+![Recirculation à 0 %, mélange en position intermédiaire et passage par le ballon à 100 %](./Documentations/figures/V3V_positions_FR.png)
 
 | Position | Trajet de l’eau en circulation |
 | --- | --- |
@@ -131,8 +131,8 @@ Les scripts dans [src/](./src/) gardent un nom stable. Chaque script indique sa 
 | [simulator/](./simulator/) | Banc Node.js, tests et scénarios exploratoires du primaire |
 | [tools/](./tools/) | Emplacement prévu pour les outils Python de compactage et de vérification |
 | [dist/](./dist/) | Destination prévue pour les scripts compactés et versionnés |
-| [Documentations/](./Documentations/) | Diagrammes et documents techniques |
-| [Archives/](./Archives/) | Instantanés historiques |
+| [Documentations/](./Documentations/) | Édition courante, suivi de travail et figures utilisées |
+| [Archives/](./Archives/) | Éditions précédentes et instantanés historiques |
 | [.github/workflows/](./.github/workflows/) | Contrôle de syntaxe des trois scripts et simulation du primaire |
 
 ## Suivi des sources
@@ -159,16 +159,7 @@ Pour reproduire la revue de l’itération .8, utiliser [Primary v2.1.3.js à ce
 
 Dans les deux PDF, les pages R1 à R7 présentent la .21.3 et le circuit associé. Les pages suivantes conservent les fiches historiques et leur pagination d’origine. Pour chaque mise à jour documentaire liée à une décision fonctionnelle, revoir ensemble les deux PDF, le [suivi de travail](./Documentations/Suivi_Primary.md) et les diagrammes concernés.
 
-Édition précédente 0.1.15 — [Architecture](./Documentations/Primary_Architecture_et_flux_v0.1.15_FR.pdf) · [Mathématiques](./Documentations/Primary_Cahier_mathematique_v0.1.15_FR.pdf).
-
-Édition 0.1.14 — [Architecture](./Documentations/Primary_Architecture_et_flux_v0.1.14_FR.pdf) · [Mathématiques](./Documentations/Primary_Cahier_mathematique_v0.1.14_FR.pdf).
-
-### Édition historique 0.1.13
-
-- [Sources Mermaid des 39 diagrammes](./Documentations/mermaid/) — version 0.1.13.
-- [Architecture et flux de décision](./Documentations/Primary_Architecture_et_flux_v0.1.13_FR.pdf) — historique du projet, diagrammes et scénarios de validation.
-- [Cahier mathématique](./Documentations/Primary_Cahier_mathematique_v0.1.13_FR.pdf) — filtrage, retard, dérivées et correspondance avec le code.
-- [Archive complète du 19 décembre 2026](./Archives/Primary_Archives_2026-12-19_v0.1.13.zip) — SHA-256 `af1ae06da4dd90a197487226369e168111417a4b2900864823959aaff82bc769`.
+Les [archives documentaires](./Archives/README.md) regroupent les éditions précédentes par version, avec le contenu de chaque ZIP et son empreinte SHA-256.
 
 Les deux PDF décrivent une révision datée. Les scripts peuvent avoir évolué depuis. Pour signaler une anomalie, indiquer le commit testé, le comportement attendu et la chronologie des mesures. Anonymiser les extraits avant publication.
 

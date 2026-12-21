@@ -14,15 +14,17 @@ Référence de simulation [B5.3.5.3.10.5.4.6.21.3](https://github.com/nephilim66
 | [.21.2](https://github.com/nephilim667/Stove-Regulation/blob/3240e6db1c23e0a23e0966d6c05834f15a4d7e48/src/Primary.js#L485-L490) | Un seul `MATCH` qualifié après dépassement mémorise la conformité de la sortie pour cette commande. Après acquittement réussi et lecture actualisée contraire, le diagnostic devient `CHANGED`. Sans conformité préalable, il reste `MISMATCH`. |
 | [.21.3](https://github.com/nephilim667/Stove-Regulation/commit/857d6db5a74097d6459b7c2492494203528a4ea8) | Réarmement automatique après retour stable. Le défaut mémorisé et les inhibitions restent indépendants. |
 
+**Publication d’une nouvelle édition** — conserver dans `Documentations/` les deux PDF courants, ce suivi et les illustrations utilisées dans `figures/`. Regrouper les documents remplacés dans un ZIP par édition, vérifier son contenu avant retrait des anciennes copies et actualiser l’[index des archives](../Archives/README.md) ainsi que les liens du README.
+
 ## Circuit hydraulique du 21 décembre 2026
 
-Le [schéma simplifié](./Circuit_hydraulique_v0.1.15_FR.png) reprend le croquis de l’installation. Sur le primaire, le départ vers le ballon comporte une dérivation chaude vers la V3V. Le retour du ballon arrive à la seconde entrée. La sortie mélangée rejoint le poêle. Sur le secondaire, les radiateurs sont raccordés au ballon par un départ et un retour distincts.
+Le [schéma simplifié](./figures/Circuit_hydraulique_FR.png) reprend le croquis de l’installation. Sur le primaire, le départ vers le ballon comporte une dérivation chaude vers la V3V. Le retour du ballon arrive à la seconde entrée. La sortie mélangée rejoint le poêle. Sur le secondaire, les radiateurs sont raccordés au ballon par un départ et un retour distincts.
 
 Les fiches A44 et C38 (page R6 de chaque PDF) décrivent respectivement les raccordements et le bilan de mélange. Le modèle thermique ne permet pas de déduire le débit à partir de la seule position de vanne. Le schéma des échanges RPC du README reste séparé du circuit d’eau.
 
 ### Convention de position de la V3V
 
-Les [trois vues de la vanne](./V3V_positions_v0.1.16_FR.png) complètent le schéma général. À 0 %, la V3V ferme le retour ballon et permet la recirculation. Entre les deux butées, les deux voies alimentent le retour du poêle. À 100 %, elle ferme la dérivation chaude et admet le retour du ballon. Ces positions décrivent le montage fourni, sans présumer du débit effectif.
+Les [trois vues de la vanne](./figures/V3V_positions_FR.png) complètent le schéma général. À 0 %, la V3V ferme le retour ballon et permet la recirculation. Entre les deux butées, les deux voies alimentent le retour du poêle. À 100 %, elle ferme la dérivation chaude et admet le retour du ballon. Ces positions décrivent le montage fourni, sans présumer du débit effectif.
 
 Les fiches A45 et C39 (R7) distinguent la position demandée, la position rapportée et la fraction du débit issue du ballon. Pour les relevés HA, conserver cette distinction entre l’indice dans `CONFIG.Steps`, la consigne en pourcentage et `cover.current_pos`.
 
