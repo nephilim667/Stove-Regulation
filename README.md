@@ -27,9 +27,19 @@ Chaque module exécute son propre script. Les modules échangent des états sur 
 | [V3V.js](./src/V3V.js) | Régler le mélange entre la recirculation locale et le circuit du ballon. Lire le palier d’extinction du primaire et adapter l’ouverture de la vanne. |
 | [Secondary.js](./src/Secondary.js) | Piloter la distribution vers les radiateurs selon les températures du ballon et l’état du primaire. |
 
+### Circuit hydraulique simplifié
+
+![Le départ chaud du poêle se divise vers le ballon et la V3V. La vanne mélange la dérivation chaude et le retour du ballon vers le poêle. Les radiateurs ont leur propre boucle sur le ballon.](./Documentations/Circuit_hydraulique_v0.1.15_FR.png)
+
+**Circuit primaire.** Le départ chaud du poêle rejoint le ballon tampon. Une dérivation en amont du ballon alimente la vanne trois voies (V3V). La vanne mélange l’eau chaude de cette dérivation avec l’eau qui revient du ballon. La sortie mélangée rejoint le poêle.
+
+**Circuit secondaire.** Le ballon alimente les radiateurs. Leur retour rejoint directement le ballon, sur un raccordement distinct du retour primaire qui alimente la V3V.
+
+Ce schéma reprend le croquis du 21 décembre 2026. Les flèches indiquent le sens de circulation. Les hauteurs des piquages, les positions des circulateurs et des sondes, les liaisons électriques et les organes de sécurité sont omis.
+
 ### Échanges entre les scripts
 
-Chaque flèche va du script qui interroge vers le module interrogé. Le tracé hydraulique et les raccordements de la V3V restent à confirmer sur l’installation.
+Chaque flèche va du script qui interroge vers le module interrogé.
 
 ```mermaid
 flowchart TD
@@ -128,12 +138,14 @@ Pour reproduire la revue de l’itération .8, utiliser [Primary v2.1.3.js à ce
 
 ## Documentation
 
-### Édition 0.1.14 du 21 décembre 2026
+### Édition 0.1.15 du 21 décembre 2026
 
-- [Architecture et flux de décision](./Documentations/Primary_Architecture_et_flux_v0.1.14_FR.pdf) — 129 pages. Fiches A40 à A43 sur le démarrage, les réponses RPC, la maintenance et la reprise simulée.
-- [Cahier mathématique](./Documentations/Primary_Cahier_mathematique_v0.1.14_FR.pdf) — 53 pages. Fiches C34 à C37 sur le filtrage, la continuité, les défauts de puissance et le réarmement.
+- [Architecture et flux de décision](./Documentations/Primary_Architecture_et_flux_v0.1.15_FR.pdf) — 130 pages. Fiches A40 à A44 sur le démarrage, les réponses RPC, la maintenance, la reprise simulée et le circuit hydraulique (R6).
+- [Cahier mathématique](./Documentations/Primary_Cahier_mathematique_v0.1.15_FR.pdf) — 54 pages. Fiches C34 à C38 sur le filtrage, la continuité, les défauts de puissance, le réarmement et le bilan de mélange de la V3V (R6).
 
-Dans les deux PDF, les pages R1 à R5 décrivent la .21.3. Les pages suivantes conservent les fiches historiques et leur pagination d’origine. Pour chaque mise à jour documentaire liée à une décision fonctionnelle, revoir ensemble les deux PDF, le [suivi de travail](./Documentations/Suivi_Primary.md) et les diagrammes concernés.
+Dans les deux PDF, les pages R1 à R6 présentent la .21.3 et le circuit associé. Les pages suivantes conservent les fiches historiques et leur pagination d’origine. Pour chaque mise à jour documentaire liée à une décision fonctionnelle, revoir ensemble les deux PDF, le [suivi de travail](./Documentations/Suivi_Primary.md) et les diagrammes concernés.
+
+Édition précédente 0.1.14 — [Architecture](./Documentations/Primary_Architecture_et_flux_v0.1.14_FR.pdf) · [Mathématiques](./Documentations/Primary_Cahier_mathematique_v0.1.14_FR.pdf).
 
 ### Édition historique 0.1.13
 

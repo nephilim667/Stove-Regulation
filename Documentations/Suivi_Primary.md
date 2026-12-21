@@ -4,7 +4,7 @@
 
 Référence de simulation [B5.3.5.3.10.5.4.6.21.3](https://github.com/nephilim667/Stove-Regulation/blob/857d6db5a74097d6459b7c2492494203528a4ea8/src/Primary.js) · [189 tests réussis dans GitHub Actions](https://github.com/nephilim667/Stove-Regulation/actions/runs/50866988297). La reprise reste simulée. La mise en production et la nouvelle interface de maintenance sont à venir.
 
-**Édition 0.1.14** · [Architecture et flux](./Primary_Architecture_et_flux_v0.1.14_FR.pdf) · [Cahier mathématique](./Primary_Cahier_mathematique_v0.1.14_FR.pdf). À chaque évolution fonctionnelle documentée, mettre les deux PDF à jour avec les diagrammes et les références du code.
+**Édition 0.1.15** · [Architecture et flux](./Primary_Architecture_et_flux_v0.1.15_FR.pdf) · [Cahier mathématique](./Primary_Cahier_mathematique_v0.1.15_FR.pdf). À chaque évolution fonctionnelle documentée, mettre les deux PDF à jour avec les diagrammes et les références du code.
 
 | Étape | Comportement vérifié sur le banc |
 | --- | --- |
@@ -13,6 +13,12 @@ Référence de simulation [B5.3.5.3.10.5.4.6.21.3](https://github.com/nephilim66
 | [.21.1](https://github.com/nephilim667/Stove-Regulation/commit/dc3e4fb721935c86a3245a206b9021c2dfa1ccd0) | Pendant l’attente RPC, une série exploitable après dépassement permet de confirmer un défaut électrique. Une rupture relance la temporisation. |
 | [.21.2](https://github.com/nephilim667/Stove-Regulation/blob/3240e6db1c23e0a23e0966d6c05834f15a4d7e48/src/Primary.js#L485-L490) | Un seul `MATCH` qualifié après dépassement mémorise la conformité de la sortie pour cette commande. Après acquittement réussi et lecture actualisée contraire, le diagnostic devient `CHANGED`. Sans conformité préalable, il reste `MISMATCH`. |
 | [.21.3](https://github.com/nephilim667/Stove-Regulation/commit/857d6db5a74097d6459b7c2492494203528a4ea8) | Réarmement automatique après retour stable. Le défaut mémorisé et les inhibitions restent indépendants. |
+
+## Circuit hydraulique du 21 décembre 2026
+
+Le [schéma simplifié](./Circuit_hydraulique_v0.1.15_FR.png) reprend le croquis de l’installation. Sur le primaire, le départ vers le ballon comporte une dérivation chaude vers la V3V. Le retour du ballon arrive à la seconde entrée. La sortie mélangée rejoint le poêle. Sur le secondaire, les radiateurs sont raccordés au ballon par un départ et un retour distincts.
+
+Les fiches A44 et C38 (page R6 de chaque PDF) décrivent respectivement les raccordements et le bilan de mélange. Le modèle thermique ne permet pas de déduire le débit à partir de la seule position de vanne. Le schéma des échanges RPC du README reste séparé du circuit d’eau.
 
 ## Décisions fonctionnelles
 
