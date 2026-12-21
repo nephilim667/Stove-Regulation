@@ -164,6 +164,7 @@ let overdueLastReadMs = 0;
 
 // --- RÉCONCILIATION DES URGENCES ---
 let emergencyRetryUsed = false;
+let retryRecoverySinceMs = null;                                            // Début du retour stable hors urgence
 let retryDeviceErrorSeen = false;
 
 // --- MÉMORISATION DU DERNIER DIAGNOSTIC JOURNALISÉ ---
@@ -636,6 +637,9 @@ function onRelayCommandResult(result, errorCode, errorMessage, sequence) {
 
 // --- ÉMISSION D'UNE COMMANDE RPC DU CIRCULATEUR ---
 function sendRelayCommand(target) {
+    // Une nouvelle commande invalide la stabilité observée
+    retryRecoverySinceMs = null;
+
     // Identification de la transaction
     relayCommandSequence++;
 
@@ -1023,6 +1027,8 @@ function getPriorityRelayCase(pendingMs) {
 
 // --- CONSÉQUENCES COMMUNES À TOUTE URGENCE ---
 function applyEmergencyEffects(reason) {
+    // Interruption du réarmement de la tentative d'urgence
+    retryRecoverySinceMs = null;
     revokeManualOverride(reason);
 
     // Invalidation de toute progression d'extinction
@@ -1050,8 +1056,28 @@ function enterAcquisitionFault() {
 
 // --- OBSERVATION DE LA RÉCONCILIATION D'URGENCE ---
 function observeEmergencyRetry(readCycle, powerW) {
-    // Erreur matérielle observée, tentative consommée ou absence de demande active
-    if (retryDeviceErrorSeen || emergencyRetryUsed || !isRunning || (!isManualEmergency && !isEmergency)) return;
+    // Réarmement de la simulation après retour stable hors urgence
+    if (emergencyRetryUsed) {
+        if (hasActiveEmergency() || getRelayReadStatus() !== "CURRENT" || relayCommandError || relayDeviceError !== null || !powerStorageValid ||
+            powerFaultActive !== null || relayObserved !== isRunning || powerDiagnostic !== (isRunning ? "POWER_DETECTED" : "OFF")) {
+            retryRecoverySinceMs = null;
+            return;
+        }
+
+        let now = Shelly.getUptimeMs();
+        let period = CONFIG.CheckIntervalMs;
+
+        if (retryRecoverySinceMs === null || now < retryRecoverySinceMs || now - retryRecoverySinceMs > 2 * period)
+            retryRecoverySinceMs = now;
+        else if (now - retryRecoverySinceMs >= period) {
+            emergencyRetryUsed = false;
+            retryRecoverySinceMs = null;
+        }
+        return;
+    }
+
+    // Erreur matérielle observée ou absence de demande active
+    if (retryDeviceErrorSeen || !isRunning || (!isManualEmergency && !isEmergency)) return;
     // Observation courante et discordance confirmée
     if (readCycle !== loopCounter || getEmergencyDiagnostic(true) !== "RELAY_OFF") return;
     // Vérification de la dernière cible et de l'origine
