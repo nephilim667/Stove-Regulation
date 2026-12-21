@@ -990,3 +990,108 @@ test('Après acquittement immédiat, la conformité reste mémorisée', () => {
     b.step();
     assert.equal(relayDiagnostic(b), 'CHANGED');
 });
+
+// Fin d’épisode et réarmement de la tentative simulée.
+const retryOn = { on: true, power: 42 };
+const endEmergency = { isEmergency: false };
+
+function consumedRetry() {
+    const b = createBench();
+    b.step();
+    b.send(emergency);
+    b.commands[0].reply();
+    assert.equal(b.step().retry_simulated, 1);
+    b.send(endEmergency);
+    return b;
+}
+
+function checkRetry(b, sample, expected, ms = 10000) {
+    const p = b.step(sample, ms);
+    assert.equal(p.retry_simulated, expected);
+    assert.deepEqual(targets(b), [true]);
+    return p;
+}
+
+test('Deux urgences séparées par un retour stable, sans nouvel ordre ON', () => {
+    const b = consumedRetry();
+    checkRetry(b, retryOn, 1);
+    checkRetry(b, retryOn, 0);
+    b.send(emergency);
+    checkRetry(b, {}, 1);
+    checkRetry(b, retryOn, 1);
+});
+
+for (const ms of [0, 9999, 10000, 20000, 20001]) {
+    test('Réarmement après ' + ms + ' ms de stabilité observée', () => {
+        const b = consumedRetry();
+        checkRetry(b, retryOn, 1);
+        checkRetry(b, retryOn, ms >= 10000 && ms <= 20000 ? 0 : 1, ms);
+    });
+}
+
+for (const [label, sample] of [
+    ['échec RPC', lost],
+    ['relais absent', { relay: null }],
+    ['sortie discordante', { on: false }],
+    ['absence de consommation', { on: true, power: 0 }],
+    ['mesure indisponible', { on: true, power: null }],
+    ['retour invalide', { inlet: null }],
+    ['départ critique', powered],
+    ['défaut Shelly', { ...retryOn, ...fault }]
+]) {
+    test('Réarmement interrompu / ' + label, () => {
+        const b = consumedRetry();
+        checkRetry(b, retryOn, 1);
+        checkRetry(b, sample, 1);
+        checkRetry(b, retryOn, 1);
+    });
+}
+
+test('Urgence MQTT entre deux cycles, nouvelle période de stabilité', () => {
+    const b = consumedRetry();
+    checkRetry(b, retryOn, 1);
+    b.send(emergency);
+    b.send(endEmergency);
+    checkRetry(b, retryOn, 1);
+    checkRetry(b, retryOn, 0);
+});
+
+test('Le réarmement conserve le défaut électrique mémorisé et son inhibition', () => {
+    const b = consumedRetry();
+    for (let i = 0; i < 3; i++) checkRetry(b, { on: true, power: 0 }, 1);
+    for (let i = 0; i < 3; i++) checkRetry(b, retryOn, 1);
+    const p = checkRetry(b, retryOn, 0);
+    assert.equal(p.power_fault_active, null);
+    assert.equal(p.power_fault_latched, 'NO_POWER');
+    b.send(emergency);
+    checkRetry(b, {}, 0);
+});
+
+test('Un défaut Shelly passé interdit une nouvelle tentative malgré le réarmement', () => {
+    const b = consumedRetry();
+    checkRetry(b, { ...retryOn, ...fault }, 1);
+    checkRetry(b, retryOn, 1);
+    const p = checkRetry(b, retryOn, 0);
+    assert.equal(p.retry_device_error_seen, 1);
+    b.send(emergency);
+    checkRetry(b, {}, 0);
+});
+
+test('Un cycle manquant empêche le réarmement', () => {
+    const b = consumedRetry();
+    checkRetry(b, retryOn, 1);
+    b.begin();
+    b.begin();
+    assert.equal(b.respond(retryOn, 1).retry_simulated, 1);
+});
+
+test('Une commande OFF acquittée impose une nouvelle période de stabilité', () => {
+    const b = consumedRetry();
+    checkRetry(b, retryOn, 1);
+    b.send({ isRunning: false });
+    assert.deepEqual(targets(b), [true, false]);
+    b.commands[1].reply();
+    assert.equal(b.step().retry_simulated, 1);
+    assert.equal(b.step().retry_simulated, 0);
+    assert.deepEqual(targets(b), [true, false]);
+});
