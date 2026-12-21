@@ -1327,6 +1327,9 @@ function mainLoop() {
         }
         else if (isManualEmergency)
             updateRelay(true, "!!! MODE URGENCE MANUEL ACTIF : MARCHE DEMANDÉE !!!");
+        // Démarrage prioritaire sur température critique du départ brut
+        else if (criticalOutletActive && !isRunning && getPriorityRelayCase() === "REGULATION_OFF_RELAY_OFF")
+            updateRelay(true, "Départ critique : marche prioritaire demandée");
 
         // --- A. ALLUMAGE (ANTICIPATION BOOSTÉE + GESTION VERROU) ---
         let fastStart = veryFastHeating && hasMinimumGain;
