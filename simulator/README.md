@@ -7,7 +7,7 @@ node --test simulator/primary.test.cjs
 node simulator/observations.cjs
 ```
 
-La première commande vérifie les assertions et renvoie un code non nul si une assertion échoue. La seconde compare quatre observations à 60 s sans acquittement RPC après un départ critique. Elle affiche la sortie ON à 42 W et à 0 W, la sortie OFF à 0 W et le relais absent. Ces observations restent exploratoires.
+La première commande vérifie les assertions et renvoie un code non nul si une assertion échoue. La seconde compare d’abord quatre observations à 60 s sans acquittement RPC après un départ critique. Elle affiche la sortie ON à 42 W et à 0 W, la sortie OFF à 0 W et le relais absent. Elle rejoue ensuite trois situations critiques dans chacun des deux modes de redémarrage. Ces observations restent exploratoires.
 
 ## Reproduire une transaction
 
@@ -32,8 +32,32 @@ test('Lecture pendant une commande sans réponse', () => {
 - `send(data)` livre une commande MQTT. `commands` contient les appels Switch.Set. Une commande peut recevoir zéro, une ou plusieurs réponses via `reply(code)`. Une réponse ne change jamais automatiquement la mesure suivante.
 - `monitoring` contient les messages de suivi décodés. Les tests privilégient ces messages et les commandes émises. `inspect()` évalue du code dans le contexte du primaire pour les contrôles internes ciblés.
 
+## Reproduire un redémarrage (.22)
+
+```js
+const b = createBench();
+const hot = { out: 96, inlet: 94, body: 47, on: false, power: 0 };
+b.step(hot);
+const script = b.restart();
+const moduleRestart = b.restart({ reboot: true });
+script.step(hot);
+moduleRestart.step(hot);
+```
+
+Les deux branches partent du même instant et reçoivent chacune une copie indépendante de `Script.storage`. La relance du script conserve le temps de fonctionnement du module. Le redémarrage du module le remet à zéro. L’heure civile reste identique, sans délai de démarrage. Chaque branche recharge le primaire dans un contexte neuf. Une réponse RPC adressée à l’ancien contexte reste isolée. Fournir explicitement la première lecture de la nouvelle session.
+
+### Observations sur le primaire .21.3
+
+Dans [observations.cjs](./observations.cjs), la demande critique persiste. Après la reprise, le banc indique OFF sans erreur, acquitte la nouvelle commande ON puis indique encore OFF. Les deux modes donnent les mêmes résultats.
+
+- Si une tentative simulée avait déjà été consommée, une autre apparaît à la deuxième lecture.
+- Si une erreur Shelly était présente avant la reprise, le témoin `retry_device_error_seen` repart à zéro. Une tentative simulée devient possible.
+- Si `NO_POWER` était mémorisé, il reste présent et inhibe la tentative simulée.
+
+Dans ces trois cas, le banc enregistre une seule commande ON après la reprise, celle du départ critique. La tentative simulée ne produit aucun appel supplémentaire. La continuité de l’inhibition entre sessions reste à décider.
+
 ## Limites
 
-Seul le primaire est exécuté. Le secondaire, les timers différés, le réseau, les sorties physiques et la persistance au redémarrage ne sont pas simulés. Le stockage est propre à chaque instance. Le banc ne reproduit ni les limites de mémoire du Shelly ni la dynamique hydraulique. Exécuter uniquement du code de confiance.
+Seul le primaire est exécuté. Le secondaire, les timers différés, le réseau, les sorties physiques et les écritures interrompues par une coupure ne sont pas simulés. La copie du stockage suppose les écritures terminées. Le banc ne reproduit ni les limites de mémoire du Shelly ni la dynamique hydraulique. Exécuter uniquement du code de confiance.
 
 Depuis la .18, le dépassement de 30 secondes est publié à la prochaine télémétrie. Il ne clôt pas la transaction et ne déclenche aucune réémission. En l’absence de nouvelle publication, aucun événement autonome ne signale le franchissement du seuil. Le [suivi du primaire](../Documentations/Suivi_Primary.md) détaille la continuité des lectures et fournit un essai reproductible du départ critique à faible ΔT.

@@ -9,13 +9,14 @@ const script = new vm.Script(readFileSync(filename, 'utf8'), { filename });
 
 // Une instance par scénario. Le temps, les lectures et les acquittements sont indépendants.
 function createBench() {
-    let uptime = 3000000;
-    let wallOffset = 1700000000000;
+    return startScript(new Map(), 3000000, 1700000000000);
+}
+
+function startScript(storage, uptime, wallOffset) {
     let tick;
     const reads = [];
     const commands = [];
     const subscriptions = new Map();
-    const storage = new Map();
     const monitoring = [];
 
     function call(method, params, callback, userData) {
@@ -111,6 +112,11 @@ function createBench() {
 
     return {
         advance, begin, respond, step, send, commands, monitoring,
+        // Nouveau contexte, copie du stockage et aucune réponse héritée.
+        restart({ reboot = false } = {}) {
+            const nextUptime = reboot ? 0 : uptime;
+            return startScript(new Map(storage), nextUptime, wallOffset + uptime - nextUptime);
+        },
         shiftWallClock(ms) { wallOffset += ms; },
         inspect: expression => vm.runInContext(expression, context)
     };

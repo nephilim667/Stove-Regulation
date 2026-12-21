@@ -1095,3 +1095,109 @@ test('Une commande OFF acquittée impose une nouvelle période de stabilité', (
     assert.equal(b.step().retry_simulated, 0);
     assert.deepEqual(targets(b), [true, false]);
 });
+
+// .22 — redémarrage en cours de régulation, stockage conservé.
+function storedFault(sample) {
+    const b = pendingCriticalStart();
+    b.commands[0].reply();
+    b.step(sample);
+    b.step(sample);
+    const p = b.step(sample);
+    assert.ok(p.power_fault_latched);
+    return { b, p };
+}
+
+for (const reboot of [false, true]) {
+    const mode = reboot ? 'Redémarrage du module' : 'Relance du script';
+
+    test(mode + ' / horloges, session et isolation du stockage', () => {
+        const b = createBench();
+        const p = b.step();
+        b.advance(12345);
+        b.shiftWallClock(-500);
+        const next = b.restart({ reboot });
+        assert.equal(next.inspect('Date.now()'), b.inspect('Date.now()'));
+        assert.equal(next.inspect('Shelly.getUptimeMs()'), reboot ? 0 : b.inspect('Shelly.getUptimeMs()'));
+        const q = next.step();
+        assert.equal(q.manual_session, String(Number(p.manual_session) + 1));
+        assert.equal(next.restart({ reboot }).step().manual_session, String(Number(p.manual_session) + 2));
+        assert.equal(createBench().step().manual_session, p.manual_session);
+    });
+
+    for (const [label, sample, expected] of [
+        ['ON observé', powered, []],
+        ['OFF observé', criticalSample, [true]],
+        ['sortie inconnue', blindSample, [true]],
+        ['défaut Shelly actuel', { ...criticalSample, ...fault }, []]
+    ]) {
+        test(mode + ' / départ critique et ' + label, () => {
+            const b = pendingCriticalStart();
+            b.step(powered, 30000);
+            const next = b.restart({ reboot });
+            const p = next.step(sample);
+            assert.equal(p.relay_overdue_count, null);
+            assert.equal(p.retry_simulated, 0);
+            assert.equal(p.relay_command_pending_ms, expected.length ? 0 : null);
+            assert.deepEqual(targets(next), expected);
+            next.step(sample);
+            assert.deepEqual(targets(next), expected);
+            assert.deepEqual(targets(b), [true]);
+        });
+    }
+
+    for (const [sample, name] of [[noPower, 'NO_POWER'], [unexpectedPower, 'UNEXPECTED_POWER']]) {
+        test(mode + ' / restauration et inhibition sur ' + name, () => {
+            const { b, p } = storedFault(sample);
+            const next = b.restart({ reboot });
+            assert.equal(p.power_fault_latched, name);
+            assert.equal(next.step(criticalSample).power_fault_latched, name);
+            next.commands[0].reply();
+            const q = next.step(criticalSample);
+            assert.equal(q.power_fault_revision, p.power_fault_revision);
+            assert.equal(q.power_fault_latched, name);
+            assert.equal(q.power_storage_valid, 1);
+            assert.equal(q.retry_simulated, 0);
+            assert.deepEqual(targets(next), [true]);
+        });
+    }
+
+    test(mode + ' / acquittement de maintenance lié à la session et à la révision', () => {
+        const { b, p } = storedFault(noPower);
+        const next = b.restart({ reboot });
+        const q = next.step();
+        const revision = q.power_fault_revision;
+        const session = q.manual_session;
+        next.send({ ackPowerFault: { session: p.manual_session, revision } });
+        assert.equal(next.step().power_fault_latched, 'NO_POWER');
+        next.send({ ackPowerFault: { session, revision: revision - 1 } });
+        assert.equal(next.step().power_fault_latched, 'NO_POWER');
+        next.send({ ackPowerFault: { session, revision } });
+        assert.equal(next.step().power_fault_latched, null);
+        const restored = next.restart({ reboot }).step();
+        assert.equal(restored.power_fault_latched, null);
+        assert.equal(restored.power_fault_revision, revision);
+        assert.deepEqual(targets(next), []);
+    });
+
+    test(mode + ' / ancienne réponse RPC et nouvelle commande de même séquence', () => {
+        const b = pendingCriticalStart();
+        const next = b.restart({ reboot });
+        next.step(criticalSample);
+        assert.equal(b.commands[0].sequence, next.commands[0].sequence);
+        b.commands[0].reply(-1);
+        assert.equal(next.step(criticalSample).relay_command_pending_ms, 10000);
+        next.commands[0].reply();
+        assert.equal(next.step(powered).relay_command_pending_ms, null);
+        assert.deepEqual(targets(next), [true]);
+    });
+}
+
+test('Stockage de défaut illisible au démarrage, aucune tentative simulée', () => {
+    const b = createBench();
+    b.inspect('Script.storage.setItem("powerFault", "{")');
+    const next = b.restart({ reboot: true });
+    assert.equal(next.step(criticalSample).power_storage_valid, 0);
+    next.commands[0].reply();
+    assert.equal(next.step(criticalSample).retry_simulated, 0);
+    assert.deepEqual(targets(next), [true]);
+});
