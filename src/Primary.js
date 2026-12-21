@@ -1330,6 +1330,9 @@ function mainLoop() {
         // Démarrage prioritaire sur température critique du départ brut
         else if (criticalOutletActive && !isRunning && getPriorityRelayCase() === "REGULATION_OFF_RELAY_OFF")
             updateRelay(true, "Départ critique : marche prioritaire demandée");
+        // Départ critique avec lecture courante sans état du relais
+        else if (criticalOutletActive && !isRunning && !relayCommandError && getRelayReadStatus() === "UNKNOWN")
+            updateRelay(true, "Départ critique : marche demandée sans état du relais");
 
         // --- A. ALLUMAGE (ANTICIPATION BOOSTÉE + GESTION VERROU) ---
         let fastStart = veryFastHeating && hasMinimumGain;

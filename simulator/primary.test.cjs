@@ -655,7 +655,7 @@ for (const [label, sample, critical, running, expected] of [
     ['reprise logique à 42 W', { on: true, power: 42 }, 1, 1, []],
     ['reprise logique à 0 W', { on: true, power: 0 }, 1, 1, []],
     ['défaut Shelly à faible ΔT', fault, 1, 0, []],
-    ['relais absent à faible ΔT', { relay: null }, 1, 0, []],
+    ['relais absent à faible ΔT, marche unique', { relay: null }, 1, 1, [true]],
     ['retour invalide', { inlet: null }, 1, 0, []]
 ]) {
     test('Départ brut / ' + label, () => {
