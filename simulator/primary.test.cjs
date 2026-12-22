@@ -650,8 +650,8 @@ const criticalSample = { out: 96, inlet: 94, body: 47, on: false };
 for (const [label, sample, critical, running, expected] of [
     ['faible ΔT, marche au premier cycle', {}, 1, 1, [true]],
     ['fort ΔT, une seule marche', { inlet: 81 }, 1, 1, [true]],
-    ['seuil inclus', { out: 95, inlet: 93 }, 1, 1, [true]],
-    ['sous le seuil à froid', { out: 94.9, inlet: 92.9 }, 0, 0, []],
+    ['seuil inclus', { out: 90, inlet: 88 }, 1, 1, [true]],
+    ['sous le seuil à froid', { out: 89.9, inlet: 87.9 }, 0, 0, []],
     ['reprise logique à 42 W', { on: true, power: 42 }, 1, 1, []],
     ['reprise logique à 0 W', { on: true, power: 0 }, 1, 1, []],
     ['défaut Shelly à faible ΔT', fault, 1, 0, []],
@@ -1542,31 +1542,38 @@ function thermalRun(sample) {
 const warmOutlet = { on: true, out: 75, inlet: 72.9, body: 54.7 };
 const hotOutlet = { on: true, out: 79.3, inlet: 77.2, body: 54.7 };
 
-for (const finalSample of [warmOutlet, hotOutlet]) {
-    test('B5.4.1 — Dernier cycle du palier 4, départ à ' + finalSample.out + ' °C', () => {
-        const b = thermalRun(warmOutlet);
+const criticalOutlet = { on: true, out: 90, inlet: 87.9, body: 54.7 };
+
+for (const [initial, final, critical] of [
+    [warmOutlet, warmOutlet, false],
+    [warmOutlet, hotOutlet, false],
+    [hotOutlet, hotOutlet, false],
+    [hotOutlet, criticalOutlet, true]
+]) {
+    test('B5.4.1 — Dernier cycle du palier 4, ' + initial.out + ' → ' + final.out + ' °C', () => {
+        const b = thermalRun(initial);
         // 20 min de stagnation, puis quatre paliers de 10 min à ΔT constant.
         for (let cycle = 1; cycle < 360; cycle++) {
-            const p = b.step(warmOutlet);
-            assert.equal(p.emergency_temp, 0);
+            const p = b.step(initial);
+            assert.equal(p.critical_outlet_active, 0);
             assert.equal(p.extinction_step, Math.max(0, Math.floor(cycle / 60) - 1));
         }
         assert.deepEqual(targets(b), [true]);
-        const p = b.step(finalSample);
+        const p = b.step(final);
         assert.equal(p.extinction_step, 0);
         assert.equal(p.stability, 0);
-        const hot = finalSample === hotOutlet;
-        assert.equal(p.emergency_temp, hot ? 1 : 0);
-        assert.equal(b.inspect('isExtinguished'), !hot);
-        assert.deepEqual(targets(b), hot ? [true] : [true, false]);
+        assert.equal(p.critical_outlet_active, Number(critical));
+        assert.equal(p.emergency_delta, 0);
+        assert.equal(b.inspect('isExtinguished'), !critical);
+        assert.deepEqual(targets(b), critical ? [true] : [true, false]);
     });
 }
 
-test('B5.4.1 — Départ chaud pendant une heure, aucune stagnation cumulée', () => {
-    const b = thermalRun(hotOutlet);
+test('B5.4.1 — Départ critique à 90 °C pendant une heure, aucune stagnation cumulée', () => {
+    const b = thermalRun(criticalOutlet);
     for (let i = 0; i < 360; i++) {
-        const p = b.step(hotOutlet);
-        assert.equal(p.emergency_temp, 1);
+        const p = b.step(criticalOutlet);
+        assert.equal(p.critical_outlet_active, 1);
         assert.equal(p.emergency_delta, 0);
         assert.equal(p.stability, 0);
         assert.equal(p.extinction_step, 0);
@@ -1720,5 +1727,64 @@ for (const limit of [5.5, 5, 4]) {
             if (i === 359) assert.equal(p.extinction_step, limit === 4 ? 0 : 4);
         }
         assert.deepEqual(targets(b), limit === 4 ? [true] : [true, false]);
+    });
+}
+
+// B5.4.6.3 — Distinguer le seuil brut, le maintien critique et l’urgence par delta.
+test('B5.4.6.3 — Hystérésis à 85 °C, libération sans commande OFF', () => {
+    const b = createBench();
+    for (const [out, raw, active] of [
+        [89.9, 0, 0], [90, 1, 1], [87, 0, 1], [85, 0, 1], [84.9, 0, 0]
+    ]) {
+        const p = b.step({ out, inlet: out - 2, body: 48, on: b.commands.length > 0 });
+        assert.equal(p.critical_outlet_raw, raw);
+        assert.equal(p.critical_outlet_active, active);
+        assert.equal(p.emergency_active, active);
+        assert.equal(p.emergency_delta, 0);
+        if (raw) b.commands[0].reply();
+    }
+    assert.deepEqual(targets(b), [true]);
+});
+
+test('B5.4.6.3 — Critique seul, relais toujours OFF, tentative simulée sans seconde commande', () => {
+    const b = createBench();
+    for (let i = 0; i < 18; i++) b.step({ out: 60, inlet: 58, body: 48 });
+    for (const expected of [0, 1, 1]) {
+        const p = b.step(criticalSample);
+        assert.ok(p.water_out < 75);
+        assert.equal(p.critical_outlet_active, 1);
+        assert.equal(b.inspect('isEmergency'), false);
+        assert.equal(p.retry_simulated, expected);
+        assert.deepEqual(targets(b), [true]);
+        if (!expected) b.commands[0].reply();
+    }
+});
+
+test('B5.4.6.3 — MQTT, rejet atomique de l’ancienne clé et plafond à 95 °C', () => {
+    const b = createBench();
+    b.configure({ CriticalWaterTemp: 92, EmergencyWaterTemp: 75 });
+    assert.equal(b.inspect('CONFIG.CriticalWaterTemp'), 90);
+    b.configure({ CriticalWaterTemp: 95 });
+    assert.equal(b.inspect('CONFIG.CriticalWaterTemp'), 95);
+    b.configure({ CriticalWaterTemp: 95.1 });
+    assert.equal(b.inspect('CONFIG.CriticalWaterTemp'), 95);
+});
+
+for (const stage of [1, 2, 3, 4]) {
+    test('B5.4.6.3 — Reprise de pente à 79,3 °C au palier ' + stage, () => {
+        const b = thermalRun(hotOutlet);
+        const entry = 120 + (stage - 1) * 60;
+        for (let i = 0; i < entry; i++) b.step(hotOutlet);
+        for (let i = 1; i <= 17; i++) {
+            const p = b.step({ ...hotOutlet, body: hotOutlet.body + 0.9 * i / 17 });
+            assert.equal(p.extinction_step, i < 17 ? stage : 0);
+            if (i === 17) {
+                assert.ok(p.body_slope > 0.30);
+                assert.equal(p.extinction_interrupted_at_step, stage);
+                assert.equal(p.stability, 0);
+            }
+        }
+        assert.deepEqual(targets(b), [true]);
+        assert.equal(b.inspect('isExtinguished'), false);
     });
 }

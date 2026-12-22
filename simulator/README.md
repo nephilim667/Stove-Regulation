@@ -77,7 +77,8 @@ Le banc démarre le primaire, confirme la commande ON et complète la fenêtre d
 | Cas | Départ / retour / corps (°C) | Décision attendue |
 | --- | --- | --- |
 | B5.4.1 | 75 / 72,9 / 54,7 | Après 20 min de stagnation et quatre paliers de 10 min, commande OFF et verrou d’extinction. |
-| B5.4.1 | 79,3 / 77,2 / 54,7 | L’urgence température empêche toute accumulation pendant une heure. Si ce point arrive seulement au dernier cycle du scénario précédent, il annule aussi l’arrêt. |
+| B5.4.1 | 79,3 / 77,2 / 54,7 | Le primaire demande OFF au terme des quatre paliers, sur un plateau constant ou si ce point arrive seulement au dernier cycle du scénario à 75 °C. |
+| B5.4.1 | 90 / 87,9 / 54,7 | Le départ brut critique interdit la progression pendant une heure. Au dernier cycle du scénario à 79,3 °C, il annule également l’arrêt. |
 | B5.4.2 | 63,4 / 60 / 48,4 | À ΔT constant de 3,4 °C, le palier 1 reste accessible avec un seuil de 5,5 ou 4 °C. |
 | B5.4.3 | 65,5 / 61 / 47,8 | À ΔT constant de 4,5 °C, le palier 1 est accessible à 5,5 °C et la stagnation reste à zéro à 4 °C. |
 
@@ -112,6 +113,16 @@ Pour les futures captures HA, conserver séparément `relay` et `running`. Les m
 | ΔT de 4,9 °C maintenu pendant 60 min | Les seuils de 5 et 5,5 °C autorisent la séquence complète jusqu’à OFF. À 4 °C, la stagnation reste nulle. |
 
 Ces tests vérifient le comportement de la .22.3. Le seuil de stagnation conditionne l’entrée en observation. Il est distinct de l’ancien réglage `StdDeactivationDelta`. Les plateaux imposés ne reproduisent pas une flambée complète et ne déterminent pas le seuil à déployer.
+
+## B5.4.6.3 — Départ critique et reprise pendant les paliers
+
+Le départ brut active le mode critique dès 90 °C par défaut. Après activation, 85 °C maintient le mode et 84,9 °C le libère sans demande OFF. Le plafond de configuration est de 95 °C. L’ancien seuil sur la moyenne à 75 °C a été retiré.
+
+- Le banc injecte une montée du corps de 0,9 °C en 170 s, à départ et retour constants, dans chacun des quatre paliers. Il vérifie le palier interrompu, la remise à zéro du compteur et l’absence de commande OFF.
+- Après 18 mesures à 60 °C, un départ brut à 96 °C avec un ΔT de 2 °C suffit à demander ON. Si le relais reste OFF après acquittement de la commande, la tentative simulée est mémorisée sans appel RPC supplémentaire.
+- Retirer `EmergencyWaterTemp` des lots MQTT avant migration. Sa présence provoque le rejet du lot entier. Pour la télémétrie, distinguer `critical_outlet_raw` (seuil brut), `critical_outlet_active` (avec hystérésis) et `emergency_delta` (urgence par ΔT). Les champs `emergency_temp` et `water_temp_threshold_exceeded` ont disparu.
+
+La pente est imposée par le test. La réponse physique de la V3V et du ballon à chaque palier reste à mesurer.
 
 ## Limites
 
