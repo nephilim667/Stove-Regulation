@@ -1830,10 +1830,10 @@ MQTT.subscribe(CONFIG.MqttControlTopic, function(topic, payload) {
             // On bypass l'immunité temporelle de updateRelay pour l'arrêt manuel
             // en forçant directement l'extinction ici.
             isRunning = false;
-            stabilityCounterMs = 0;
-            currentStabMin = 0;
-        
+            resetStepAndCounter();
+
             sendRelayCommand(false);
+            syncExtinctionStep();
 			smartLog("********** COMMANDE RPC #" + relayCommandSequence + " : ARRÊT MANUEL MQTT DEMANDÉ **********");
             lastReason = "Arrêt manuel via MQTT (Verrou activé)";
         }
