@@ -1201,7 +1201,7 @@ function observeEmergencyRetry(readCycle, powerW) {
     }
 
     // Erreur matérielle observée ou absence de demande active
-    if (!deviceStorageValid || deviceFaultLatched !== null || !isRunning || (!isManualEmergency && !isEmergency)) return;
+    if (!deviceStorageValid || deviceFaultLatched !== null || !isRunning || (!isManualEmergency && !isEmergency && !criticalOutletActive)) return;
     // Observation courante et discordance confirmée
     if (readCycle !== loopCounter || getEmergencyDiagnostic(true) !== "RELAY_OFF") return;
     // Vérification de la dernière cible et de l'origine
