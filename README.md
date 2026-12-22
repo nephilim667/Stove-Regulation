@@ -98,13 +98,13 @@ Un relais fermé à 0 W peut signaler un problème de démarrage. Une consommati
 
 Le développement s’appuie sur des relevés CSV, des journaux MQTT et un banc logiciel qui simule les mesures, le temps et les appels Shelly. Les observations dans le foyer servent à interpréter les traces. Par exemple, une remontée temporaire de la température du corps peut suivre un regroupement de braises sans annoncer une nouvelle flambée.
 
-### Banc de simulation et revue de la .21.3
+### Banc de simulation et revue de la .22.3
 
 Le [simulateur Node.js](./simulator/) exécute le primaire du dépôt avec des sondes, des messages MQTT et des réponses RPC simulés. Depuis la racine, lancer `node --test simulator/primary.test.cjs` pour les tests et `node simulator/observations.cjs` pour les cas ouverts.
 
-Le primaire conserve les défauts connus lors d’une perte de lecture. Dès 30 s d’attente d’un acquittement RPC, la télémétrie permet de suivre la sortie du relais et la continuité des observations. La commande reste en attente sans réémission automatique.
+Le primaire conserve les défauts connus lors d’une perte de lecture. Dès 30 s d’attente d’un acquittement RPC, la télémétrie permet de suivre la sortie du relais et la continuité des observations. La commande reste en attente sans réémission automatique. La tentative simulée et les deux mémoires de défaut survivent à la relance du script et au redémarrage du module lorsque le stockage est intact. Un acquittement en cours d’acquisition est refusé.
 
-Le [suivi de travail du primaire](./Documentations/Suivi_Primary.md) présente les résultats des [189 tests](https://github.com/nephilim667/Stove-Regulation/actions/runs/50866988297), les diagrammes de gestion des défauts et de réarmement, et la feuille de route Home Assistant.
+Le [suivi de travail du primaire](./Documentations/Suivi_Primary.md) présente les résultats des [252 tests](https://github.com/nephilim667/Stove-Regulation/actions/runs/51087664140), les diagrammes de gestion des défauts et de réarmement, et la feuille de route Home Assistant.
 
 ### Historique de la revue .8
 
@@ -147,17 +147,20 @@ Chaque commit de développement porte le numéro de l’itération. La revue com
 | B5.3.5.3.10.5.4.6.18 | [fed5db1](https://github.com/nephilim667/Stove-Regulation/commit/fed5db168cab948e6d05089a2900a3fdc02d07b8) | Continuité temporelle des lectures après dépassement RPC |
 | B5.3.5.3.10.5.4.6.21.2 | [7c7b3a4](https://github.com/nephilim667/Stove-Regulation/commit/7c7b3a461e5982102f443f5ea7f8391c13c8b41d) | Mémoire de conformité avant acquittement RPC |
 | B5.3.5.3.10.5.4.6.21.3 | [857d6db](https://github.com/nephilim667/Stove-Regulation/commit/857d6db5a74097d6459b7c2492494203528a4ea8) | Réarmement de la tentative simulée après retour stable, sans acquittement automatique des défauts |
+| B5.3.5.3.10.5.4.6.22.1 | [cf763b0](https://github.com/nephilim667/Stove-Regulation/commit/cf763b0d9ad957ec4dfd82aeb9e8fdb3428eb4c1) | La tentative consommée reste mémorisée après redémarrage. La période de stabilité repart de zéro. |
+| B5.3.5.3.10.5.4.6.22.2 | [a6bb8e5](https://github.com/nephilim667/Stove-Regulation/commit/a6bb8e5ae18970a9e3843b06e3fc89bfe274a3eb) | Le défaut Shelly possède sa propre mémoire et sa propre révision. Chaque famille de défauts exige un acquittement distinct. |
+| B5.3.5.3.10.5.4.6.22.3 | [5f9555f](https://github.com/nephilim667/Stove-Regulation/commit/5f9555f03b4568824ea7384532ab4482da410e47) | Les deux acquittements exigent une lecture CURRENT du cycle en cours, associée à la dernière commande. |
 
 Pour reproduire la revue de l’itération .8, utiliser [Primary v2.1.3.js à cette révision](https://github.com/nephilim667/Stove-Regulation/blob/4f0b7520093a61ae7031c3f4d96606b0e2a7e466/Primary%20v2.1.3.js). Son empreinte SHA-256 est `c0fb29e59d3810f7a3db83d3b38ba923fc5004fefabb880fdf556f1d256991e9`.
 
 ## Documentation
 
-### Édition 0.1.16 du 21 décembre 2026
+### Édition 0.1.17 du 22 décembre 2026
 
-- [Architecture et flux de décision](./Documentations/Primary_Architecture_et_flux_v0.1.16_FR.pdf) — 131 pages. Fiches A40 à A45 sur le démarrage, les réponses RPC, la maintenance, la reprise simulée, le circuit hydraulique (R6) et les positions de la V3V (R7).
-- [Cahier mathématique](./Documentations/Primary_Cahier_mathematique_v0.1.16_FR.pdf) — 55 pages. Fiches C34 à C39 sur le filtrage, la continuité, les défauts de puissance, le réarmement, le bilan de mélange (R6) et la relation entre position, débit et température (R7).
+- [Architecture et flux de décision](./Documentations/Primary_Architecture_et_flux_v0.1.17_FR.pdf) — 132 pages. Fiches A40 à A46 sur le démarrage, les réponses RPC, la maintenance, la reprise simulée, le circuit hydraulique (R6), les positions de la V3V (R7) et les deux acquittements (R8).
+- [Cahier mathématique](./Documentations/Primary_Cahier_mathematique_v0.1.17_FR.pdf) — 56 pages. Fiches C34 à C40 sur le filtrage, la continuité, les défauts de puissance, le réarmement, le bilan de mélange (R6), la relation entre position, débit et température (R7) et la validité temporelle des lectures (R8).
 
-Dans les deux PDF, les pages R1 à R7 présentent la .21.3 et le circuit associé. Les pages suivantes conservent les fiches historiques et leur pagination d’origine. Pour chaque mise à jour documentaire liée à une décision fonctionnelle, revoir ensemble les deux PDF, le [suivi de travail](./Documentations/Suivi_Primary.md) et les diagrammes concernés.
+Dans les deux PDF, les pages R1 à R8 présentent la .22.3 et le circuit associé. Les pages suivantes conservent les fiches historiques et leur pagination d’origine. Pour chaque mise à jour documentaire liée à une décision fonctionnelle, revoir ensemble les deux PDF, le [suivi de travail](./Documentations/Suivi_Primary.md) et les diagrammes concernés.
 
 Les [archives documentaires](./Archives/README.md) regroupent les éditions précédentes par version, avec le contenu de chaque ZIP et son empreinte SHA-256.
 

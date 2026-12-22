@@ -4,6 +4,7 @@ L’[édition courante](../README.md#documentation) et le [suivi du primaire](..
 
 | Édition | Date | Contenu |
 | --- | --- | --- |
+| [0.1.16](./Primary_Archives_2026-12-21_v0.1.16.zip) | 21 décembre 2026 | Architecture et flux, cahier mathématique avec les trois positions de la V3V |
 | [0.1.15](./Primary_Archives_2026-12-21_v0.1.15.zip) | 21 décembre 2026 | Architecture et flux, cahier mathématique et schéma du circuit hydraulique |
 | [0.1.14](./Primary_Archives_2026-12-21_v0.1.14.zip) | 21 décembre 2026 | Architecture et flux, cahier mathématique |
 | [0.1.13](./Primary_Archives_2026-12-19_v0.1.13.zip) | 19 décembre 2026 | Archive complète d’origine, dont les deux PDF et les 39 sources Mermaid A01 à A39 |
@@ -13,6 +14,7 @@ L’[édition courante](../README.md#documentation) et le [suivi du primaire](..
 Les empreintes SHA-256 portent sur les fichiers ZIP avant extraction.
 
 ```text
+c38ab732167315318742a3fe58d4b4941bac4a3b8e69a228bc5e3a6ed2ab3d7e  Primary_Archives_2026-12-21_v0.1.16.zip
 0d98c234605ccb366fb79a33cc029698f082cb2dc0bb234f390f6f59f184f31c  Primary_Archives_2026-12-21_v0.1.15.zip
 07f9a8a09c0336122059f974fa61ad4b013fc88e45a30849a1d72042b2749abb  Primary_Archives_2026-12-21_v0.1.14.zip
 af1ae06da4dd90a197487226369e168111417a4b2900864823959aaff82bc769  Primary_Archives_2026-12-19_v0.1.13.zip
