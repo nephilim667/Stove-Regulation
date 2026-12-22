@@ -1609,3 +1609,67 @@ for (const [id, sample, hold, entersAtFour] of [
         assert.deepEqual(targets(b), [true]);
     });
 }
+
+// B5.4.4 — Isoler le verrou hérité du palier 4 (sa pose est testée en B5.4.1).
+function relightWindow(locked, meanBody, slope) {
+    const b = createBench();
+    if (locked) b.inspect('isExtinguished = true');
+    // Rampe centrée sur la température publiée, avec six mesures par minute.
+    let p;
+    for (let i = 0; i < 18; i++) {
+        const body = meanBody + (i - 8.5) * slope / 6;
+        p = b.step({ out: 41.3, inlet: 33.1, body });
+    }
+    assert.equal(p.thermal_window_ready, 1);
+    assert.ok(Math.abs(p.body_temp - meanBody) < 0.001);
+    assert.ok(Math.abs(p.body_slope - slope) < 0.001);
+    assert.ok(Math.abs(p.delta - 8.2) < 0.001);
+    return { b, p };
+}
+
+test('B5.4.4 — Le relais externe ON puis OFF ne lève pas le verrou', () => {
+    const b = createBench();
+    b.inspect('isExtinguished = true');
+    for (const on of [false, true, false]) {
+        const p = b.step({ out: 35.3, inlet: 35.1, body: 27.1, on });
+        assert.equal(p.relay, Number(on));
+        assert.equal(p.running, 0);
+        assert.equal(b.inspect('isExtinguished'), true);
+    }
+    assert.deepEqual(targets(b), []);
+});
+
+for (const locked of [true, false]) {
+    const state = locked ? 'avec verrou' : 'sans verrou';
+    test('B5.4.4 — Gain de 0,3 °C puis reprise MQTT ' + state, () => {
+        const { b, p } = relightWindow(locked, 33.4, 1);
+        assert.equal(p.restart_candidate, 0);
+        assert.equal(p.running, 0);
+        assert.deepEqual(targets(b), []);
+        assert.equal(b.inspect('isExtinguished'), locked);
+
+        b.send(start);
+        assert.deepEqual(targets(b), [true]);
+        assert.equal(b.inspect('isExtinguished'), false);
+        b.commands[0].reply();
+        const next = b.step({ out: 41.5, inlet: 33, body: 33.6, on: true });
+        assert.equal(next.running, 1);
+        assert.equal(next.relay, 1);
+        assert.deepEqual(targets(b), [true]);
+    });
+
+    test('B5.4.4 — Chauffe normale et gain suffisant ' + state, () => {
+        const { b, p } = relightWindow(locked, 39, 0.4);
+        assert.equal(p.restart_candidate, locked ? 1 : 0);
+        assert.equal(p.running, locked ? 0 : 1);
+        assert.deepEqual(targets(b), locked ? [] : [true]);
+    });
+}
+
+test('B5.4.4 — Chauffe rapide et gain de 1,2 °C malgré le verrou', () => {
+    const { b, p } = relightWindow(true, 34.3, 1);
+    assert.equal(p.restart_candidate, 0);
+    assert.equal(p.running, 1);
+    assert.equal(b.inspect('isExtinguished'), false);
+    assert.deepEqual(targets(b), [true]);
+});

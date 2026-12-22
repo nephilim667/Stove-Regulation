@@ -66,7 +66,7 @@ Les tests vérifient les deux ordres d’acquittement des défauts électrique e
 
 ## B5.4.1 à B5.4.3 — Extinction du primaire
 
-Pour exécuter uniquement ces sept tests depuis la racine du dépôt, lancer la commande suivante.
+Pour exécuter les tests thermiques B5.4 depuis la racine du dépôt, lancer la commande suivante.
 
 ```sh
 node --test --test-name-pattern='B5[.]4[.]' simulator/primary.test.cjs
@@ -84,6 +84,22 @@ Le banc démarre le primaire, confirme la commande ON et complète la fenêtre d
 Dans les deux derniers cas, avec le réglage par défaut de 5,5 °C, le banc maintient le palier 1 pendant 16 ou 27 cycles avant de faire monter le corps de 0,9 °C en 170 s. La pente dépasse alors 0,30 °C/min et interrompt le palier sans commande OFF. Le seuil de 4 °C est injecté uniquement dans les deux essais comparatifs.
 
 Le palier 1 décrit une tendance thermique. Il ne prouve pas l’absence de flammes. Une valeur ponctuelle de ΔT ne permet pas de déduire la durée de stagnation sur une flambée réelle.
+
+## B5.4.4 — Rallumage après circulation manuelle
+
+Six tests distinguent la lecture du relais, la marche logique et le verrou d’extinction. Le banc initialise le verrou indépendamment du relais. Une séquence externe OFF → ON → OFF laisse la régulation inactive et conserve le verrou. Elle ne simule aucune commande de dérogation MQTT.
+
+Les cinq autres tests imposent un départ à 41,3 °C et un retour à 33,1 °C. Une rampe de 18 mesures reconstruit la moyenne et la pente du corps. Seule la première ligne reprend le point du 18 décembre à 06 h 54 min 27 s. Les autres profils servent de témoins.
+
+| Corps moyen | Pente (°C/min) | Gain corps − retour | Avec verrou | Sans verrou |
+| --- | --- | --- | --- | --- |
+| 33,4 °C | 1,0 | +0,3 °C | OFF puis reprise MQTT | OFF puis reprise MQTT |
+| 39,0 °C | 0,4 | +5,9 °C | OFF avec `restart_candidate = 1` | Demande ON |
+| 34,3 °C | 1,0 | +1,2 °C | Demande ON par chauffe rapide | Non testé |
+
+Le message historique sur le verrou ne suffit donc pas à expliquer le maintien OFF. Le démarrage rapide exige un gain strictement supérieur à 1 °C avec les réglages par défaut. Le champ `restart_candidate` est une observation et ne commande pas le relais.
+
+Pour les futures captures HA, conserver séparément `relay` et `running`. Les mesures `water_out_raw` et `water_in_raw` permettent de recalculer les moyennes d’eau. La .22.3 publie uniquement la moyenne du corps dans `body_temp`. Une reproduction exacte de la pente du corps nécessite aussi sa mesure brute synchronisée.
 
 ## Limites
 
