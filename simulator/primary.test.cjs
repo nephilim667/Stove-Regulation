@@ -1409,3 +1409,121 @@ test('Acquittement Shelly sans réarmement de la tentative consommée', () => {
     assert.equal(q.device_fault_latched, null);
     assert.equal(q.retry_simulated, 1);
 });
+
+// .22.3 — croisement des défauts, des transactions et des redémarrages.
+function powerAck(p) {
+    return { ackPowerFault: { session: p.manual_session, revision: p.power_fault_revision } };
+}
+
+function bothFaults(sample, reboot) {
+    const { b, p } = storedFault(sample);
+    const q = b.step({ ...sample, ...fault });
+    assert.equal(q.power_fault_latched, p.power_fault_latched);
+    assert.equal(q.device_fault_latched, 'overtemp');
+    return b.restart({ reboot });
+}
+
+function checkBoth(p, name) {
+    assert.equal(p.power_fault_latched, name);
+    assert.equal(p.device_fault_latched, 'overtemp');
+    assert.equal(p.retry_simulated, 0);
+}
+
+for (const [sample, name] of [[noPower, 'NO_POWER'], [unexpectedPower, 'UNEXPECTED_POWER']]) {
+    for (const reboot of [false, true]) {
+        const mode = reboot ? 'module' : 'script';
+        test(name + ' et overtemp / reprise critique du ' + mode + ' et réponse ON tardive', () => {
+            const b = bothFaults(sample, reboot);
+            const first = b.step(blindSample);
+            checkBoth(first, name);
+            assert.deepEqual(targets(b), [true]);
+            const overdue = b.step(powered, 30000);
+            assert.equal(overdue.relay_command_overdue, 1);
+            b.send(powerAck(overdue));
+            b.send(deviceAck(overdue));
+            checkBoth(b.step(powered), name);
+            b.commands[0].reply();
+            b.send(powerAck(overdue));
+            b.send(deviceAck(overdue));
+            checkBoth(b.step(criticalSample), name);
+            b.commands[0].reply(-1);
+            checkBoth(b.step(criticalSample), name);
+            assert.deepEqual(targets(b), [true]);
+        });
+
+        for (const deviceFirst of [true, false]) {
+            const first = deviceFirst ? deviceAck : powerAck;
+            const second = deviceFirst ? powerAck : deviceAck;
+            test(name + ' et overtemp / ' + mode + ' / inhibition restante après ' + first.name, () => {
+                const b = bothFaults(sample, reboot);
+                const p = b.step(criticalSample);
+                b.commands[0].reply();
+                checkBoth(b.step(criticalSample), name);
+                b.send(first(p));
+                const q = checkRetry(b, criticalSample, 0);
+                assert.equal(q.power_fault_latched, deviceFirst ? name : null);
+                assert.equal(q.device_fault_latched, deviceFirst ? null : 'overtemp');
+                const next = b.restart({ reboot });
+                const r = next.step(criticalSample);
+                next.commands[0].reply();
+                next.send(second(q));
+                const s = checkRetry(next, criticalSample, 0);
+                assert.equal(s.power_fault_latched, q.power_fault_latched);
+                assert.equal(s.device_fault_latched, q.device_fault_latched);
+                next.send(second(r));
+                const t = checkRetry(next, criticalSample, 1);
+                assert.equal(t.power_fault_latched, null);
+                assert.equal(t.device_fault_latched, null);
+                checkRetry(next, criticalSample, 1);
+            });
+        }
+    }
+}
+
+for (const [sample, name] of [[noPower, 'NO_POWER'], [unexpectedPower, 'UNEXPECTED_POWER']]) {
+    for (const late of [false, true]) {
+        test(name + ' / double acquittement pendant lecture ' + (late ? 'en retard' : 'en cours'), () => {
+            const b = bothFaults(sample, true);
+            const p = b.step();
+            checkBoth(p, name);
+            b.begin();
+            if (late) {
+                b.begin();
+                checkBoth(b.respond(), name);
+            }
+            assert.equal(b.inspect('getRelayReadStatus()'), 'WAIT_READ');
+            b.send(deviceAck(p));
+            b.send(powerAck(p));
+            const q = b.respond(lost);
+            assert.equal(q.device_fault_latched, 'overtemp');
+            checkBoth(q, name);
+            const fresh = b.step();
+            b.send(powerAck(fresh));
+            b.send(deviceAck(fresh));
+            const cleared = b.restart().step();
+            assert.equal(cleared.device_fault_latched, null);
+            assert.equal(cleared.power_fault_latched, null);
+            assert.deepEqual(targets(b), []);
+        });
+    }
+}
+
+for (const reboot of [false, true]) {
+    test('Réarmement après double défaut et reprise, reboot=' + reboot, () => {
+        const b = consumedRetry();
+        for (let i = 0; i < 3; i++) b.step({ ...noPower, ...fault });
+        const next = b.restart({ reboot });
+        const p = next.step();
+        assert.equal(p.retry_simulated, 1);
+        assert.equal(p.power_fault_latched, 'NO_POWER');
+        assert.equal(p.device_fault_latched, 'overtemp');
+        const q = next.step();
+        checkBoth(q, 'NO_POWER');
+        const last = next.restart({ reboot });
+        const r = last.step(blindSample);
+        checkBoth(r, 'NO_POWER');
+        last.commands[0].reply();
+        checkBoth(last.step(criticalSample), 'NO_POWER');
+        assert.deepEqual(targets(last), [true]);
+    });
+}
