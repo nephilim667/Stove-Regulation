@@ -110,8 +110,13 @@ function startScript(storage, uptime, wallOffset) {
         subscriptions.get(topic)(topic, JSON.stringify(data));
     }
 
+    function configure(data) {
+        const topic = 'shelly/stove/config/set';
+        subscriptions.get(topic)(topic, JSON.stringify(data));
+    }
+
     return {
-        advance, begin, respond, step, send, commands, monitoring,
+        advance, begin, respond, step, send, configure, commands, monitoring,
         // Nouveau contexte, copie du stockage et aucune réponse héritée.
         restart({ reboot = false } = {}) {
             const nextUptime = reboot ? 0 : uptime;

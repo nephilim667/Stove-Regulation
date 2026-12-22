@@ -101,6 +101,18 @@ Le message historique sur le verrou ne suffit donc pas à expliquer le maintien 
 
 Pour les futures captures HA, conserver séparément `relay` et `running`. Les mesures `water_out_raw` et `water_in_raw` permettent de recalculer les moyennes d’eau. La .22.3 publie uniquement la moyenne du corps dans `body_temp`. Une reproduction exacte de la pente du corps nécessite aussi sa mesure brute synchronisée.
 
+## B5.4.5 — Seuil de stagnation et réglage en cours de chauffe
+
+`b.configure({ StabilityMinDelta: 4 })` transmet la configuration au gestionnaire MQTT local de `shelly/stove/config/set`. Le banc ne contacte aucun courtier. Pour lancer les six scénarios, utiliser `node --test --test-name-pattern='B5[.]4[.]5' simulator/primary.test.cjs`.
+
+| Profil synthétique | Résultat attendu |
+| --- | --- |
+| Après 17 min 50 s, seuil abaissé de 5 à 4,5 puis 4 °C entre deux lectures | À ΔT 4,2 °C, le cycle suivant annule l’observation. À 4 °C exactement, les 20 min se terminent sans remise à zéro. |
+| Départ 72,6 °C, retour 69,6 °C et corps 53,6 °C | Le primaire reste en marche 40 s après l’entrée au palier 1. Le profil reprend le point de l’arrêt historique du 18 décembre à 23 h 03 min 15 s. |
+| ΔT de 4,9 °C maintenu pendant 60 min | Les seuils de 5 et 5,5 °C autorisent la séquence complète jusqu’à OFF. À 4 °C, la stagnation reste nulle. |
+
+Ces tests vérifient le comportement de la .22.3. Le seuil de stagnation conditionne l’entrée en observation. Il est distinct de l’ancien réglage `StdDeactivationDelta`. Les plateaux imposés ne reproduisent pas une flambée complète et ne déterminent pas le seuil à déployer.
+
 ## Limites
 
 Seul le primaire est exécuté. Le secondaire, les timers différés, le réseau, les sorties physiques et les écritures interrompues par une coupure ne sont pas simulés. La copie du stockage suppose les écritures terminées. Le banc ne reproduit ni les limites de mémoire du Shelly ni la dynamique hydraulique. Exécuter uniquement du code de confiance.

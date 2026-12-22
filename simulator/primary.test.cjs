@@ -1673,3 +1673,52 @@ test('B5.4.4 — Chauffe rapide et gain de 1,2 °C malgré le verrou', () => {
     assert.equal(b.inspect('isExtinguished'), false);
     assert.deepEqual(targets(b), [true]);
 });
+
+// B5.4.5 — Modification MQTT après 107 cycles de stagnation (17 min 50 s).
+for (const delta of [4, 4.2]) {
+    test('B5.4.5 — Seuil de 5 à 4 °C en observation, ΔT = ' + delta, () => {
+        const sample = { on: true, out: 65 + delta, inlet: 65, body: 48.6 };
+        const b = thermalRun(sample);
+        b.configure({ StabilityMinDelta: 5 });
+        assert.equal(b.inspect('CONFIG.StabilityMinDelta'), 5);
+        let p;
+        for (let i = 0; i < 107; i++) p = b.step(sample);
+        assert.equal(p.stability, 107 / 6);
+        b.configure({ StabilityMinDelta: 4.5 });
+        b.configure({ StabilityMinDelta: 4 });
+        assert.equal(b.inspect('CONFIG.StabilityMinDelta'), 4);
+        p = b.step(sample);
+        assert.equal(p.extinction_interrupted_at_step, delta > 4 ? 0 : null);
+        assert.equal(p.stability, delta > 4 ? 0 : 18);
+        for (let i = 108; i < 120; i++) p = b.step(sample);
+        assert.equal(p.extinction_step, delta > 4 ? 0 : 1);
+        assert.deepEqual(targets(b), [true]);
+    });
+}
+
+test('B5.4.5 — ΔT de 3 °C et corps sous le retour, pas d’arrêt à 40 s du palier 1', () => {
+    const sample = { on: true, out: 72.6, inlet: 69.6, body: 53.6 };
+    const b = thermalRun(sample);
+    b.configure({ StabilityMinDelta: 4 });
+    for (let i = 1; i <= 124; i++) {
+        const p = b.step(sample);
+        assert.equal(p.extinction_step, i < 120 ? 0 : 1);
+        assert.equal(p.running, 1);
+    }
+    assert.deepEqual(targets(b), [true]);
+});
+
+for (const limit of [5.5, 5, 4]) {
+    test('B5.4.5 — Plateau de 60 min à ΔT 4,9 °C, seuil ' + limit, () => {
+        const sample = { on: true, out: 66, inlet: 61.1, body: 48.9 };
+        const b = thermalRun(sample);
+        b.configure({ StabilityMinDelta: limit });
+        assert.equal(b.inspect('CONFIG.StabilityMinDelta'), limit);
+        for (let i = 1; i <= 360; i++) {
+            const p = b.step(sample);
+            if (limit === 4) assert.equal(p.stability, 0);
+            if (i === 359) assert.equal(p.extinction_step, limit === 4 ? 0 : 4);
+        }
+        assert.deepEqual(targets(b), limit === 4 ? [true] : [true, false]);
+    });
+}
