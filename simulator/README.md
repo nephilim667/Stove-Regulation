@@ -64,6 +64,27 @@ Le banc envoie `ackDeviceFault` avec la session courante (`manual_session`) et l
 
 Les tests vérifient les deux ordres d’acquittement des défauts électrique et matériel. Acquitter le défaut matériel ne réarme pas une tentative déjà consommée. Si `device_storage_valid` vaut zéro, le primaire refuse l’acquittement et inhibe la tentative simulée.
 
+## B5.4.1 à B5.4.3 — Extinction du primaire
+
+Pour exécuter uniquement ces sept tests depuis la racine du dépôt, lancer la commande suivante.
+
+```sh
+node --test --test-name-pattern='B5[.]4[.]' simulator/primary.test.cjs
+```
+
+Le banc démarre le primaire, confirme la commande ON et complète la fenêtre de 18 mesures au premier cycle du scénario. Chaque cycle dure 10 s. Les profils synthétiques reprennent des points de fonctionnement observés le 17 décembre. Ils isolent chaque condition sans importer de CSV.
+
+| Cas | Départ / retour / corps (°C) | Décision attendue |
+| --- | --- | --- |
+| B5.4.1 | 75 / 72,9 / 54,7 | Après 20 min de stagnation et quatre paliers de 10 min, commande OFF et verrou d’extinction. |
+| B5.4.1 | 79,3 / 77,2 / 54,7 | L’urgence température empêche toute accumulation pendant une heure. Si ce point arrive seulement au dernier cycle du scénario précédent, il annule aussi l’arrêt. |
+| B5.4.2 | 63,4 / 60 / 48,4 | À ΔT constant de 3,4 °C, le palier 1 reste accessible avec un seuil de 5,5 ou 4 °C. |
+| B5.4.3 | 65,5 / 61 / 47,8 | À ΔT constant de 4,5 °C, le palier 1 est accessible à 5,5 °C et la stagnation reste à zéro à 4 °C. |
+
+Dans les deux derniers cas, avec le réglage par défaut de 5,5 °C, le banc maintient le palier 1 pendant 16 ou 27 cycles avant de faire monter le corps de 0,9 °C en 170 s. La pente dépasse alors 0,30 °C/min et interrompt le palier sans commande OFF. Le seuil de 4 °C est injecté uniquement dans les deux essais comparatifs.
+
+Le palier 1 décrit une tendance thermique. Il ne prouve pas l’absence de flammes. Une valeur ponctuelle de ΔT ne permet pas de déduire la durée de stagnation sur une flambée réelle.
+
 ## Limites
 
 Seul le primaire est exécuté. Le secondaire, les timers différés, le réseau, les sorties physiques et les écritures interrompues par une coupure ne sont pas simulés. La copie du stockage suppose les écritures terminées. Le banc ne reproduit ni les limites de mémoire du Shelly ni la dynamique hydraulique. Exécuter uniquement du code de confiance.

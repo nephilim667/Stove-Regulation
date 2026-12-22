@@ -1527,3 +1527,85 @@ for (const reboot of [false, true]) {
         assert.deepEqual(targets(last), [true]);
     });
 }
+
+// B5.4 — Profils synthétiques. Le prochain cycle complète la fenêtre de 18 mesures.
+function thermalRun(sample) {
+    const b = createBench();
+    b.step({ ...sample, on: false });
+    b.send(start);
+    b.commands[0].reply();
+    for (let i = 0; i < 15; i++) b.step(sample);
+    assert.equal(b.step(sample).thermal_window_ready, 0);
+    return b;
+}
+
+const warmOutlet = { on: true, out: 75, inlet: 72.9, body: 54.7 };
+const hotOutlet = { on: true, out: 79.3, inlet: 77.2, body: 54.7 };
+
+for (const finalSample of [warmOutlet, hotOutlet]) {
+    test('B5.4.1 — Dernier cycle du palier 4, départ à ' + finalSample.out + ' °C', () => {
+        const b = thermalRun(warmOutlet);
+        // 20 min de stagnation, puis quatre paliers de 10 min à ΔT constant.
+        for (let cycle = 1; cycle < 360; cycle++) {
+            const p = b.step(warmOutlet);
+            assert.equal(p.emergency_temp, 0);
+            assert.equal(p.extinction_step, Math.max(0, Math.floor(cycle / 60) - 1));
+        }
+        assert.deepEqual(targets(b), [true]);
+        const p = b.step(finalSample);
+        assert.equal(p.extinction_step, 0);
+        assert.equal(p.stability, 0);
+        const hot = finalSample === hotOutlet;
+        assert.equal(p.emergency_temp, hot ? 1 : 0);
+        assert.equal(b.inspect('isExtinguished'), !hot);
+        assert.deepEqual(targets(b), hot ? [true] : [true, false]);
+    });
+}
+
+test('B5.4.1 — Départ chaud pendant une heure, aucune stagnation cumulée', () => {
+    const b = thermalRun(hotOutlet);
+    for (let i = 0; i < 360; i++) {
+        const p = b.step(hotOutlet);
+        assert.equal(p.emergency_temp, 1);
+        assert.equal(p.emergency_delta, 0);
+        assert.equal(p.stability, 0);
+        assert.equal(p.extinction_step, 0);
+    }
+    assert.equal(b.inspect('isExtinguished'), false);
+    assert.deepEqual(targets(b), [true]);
+});
+
+for (const [id, sample, hold, entersAtFour] of [
+    ['B5.4.2', { on: true, out: 63.4, inlet: 60, body: 48.4 }, 16, true],
+    ['B5.4.3', { on: true, out: 65.5, inlet: 61, body: 47.8 }, 27, false]
+]) {
+    test(id + ' — La pente du corps interrompt le palier 1 à ΔT constant', () => {
+        const b = thermalRun(sample);
+        for (let i = 1; i <= 120 + hold; i++)
+            assert.equal(b.step(sample).extinction_step, i < 120 ? 0 : 1);
+
+        // +0,9 °C en 170 s. La pente franchit 0,30 °C/min au dernier cycle.
+        for (let i = 1; i <= 17; i++) {
+            const p = b.step({ ...sample, body: sample.body + 0.9 * i / 17 });
+            assert.equal(p.extinction_step, i < 17 ? 1 : 0);
+            if (i === 17) {
+                assert.ok(p.body_slope > 0.30);
+                assert.equal(p.extinction_interrupted_at_step, 1);
+                assert.equal(p.stability, 0);
+            }
+        }
+        assert.deepEqual(targets(b), [true]);
+        assert.equal(b.inspect('isExtinguished'), false);
+    });
+
+    test(id + ' — Même plateau avec un seuil de stagnation de 4 °C', () => {
+        const b = thermalRun(sample);
+        b.inspect('CONFIG.StabilityMinDelta = 4');
+        for (let i = 1; i <= 120; i++) {
+            const p = b.step(sample);
+            assert.equal(p.extinction_step, entersAtFour && i === 120 ? 1 : 0);
+            if (!entersAtFour) assert.equal(p.stability, 0);
+        }
+        assert.deepEqual(targets(b), [true]);
+    });
+}
