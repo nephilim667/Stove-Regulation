@@ -27,8 +27,7 @@ let CONFIG = {
     HeatingSlopeThreshold: 0.3,
     VeryFastHeatingCoef: 1.66,
     StartupBodyTemp: 35.0,
-    EmergencyWaterTemp: 75.0,                   // Seuil de temperature pour déclencher une alerte d'urgence (surchauffe possible)
-    CriticalWaterTemp: CRITICAL_WATER_TEMP_MAX, // Seuil critique sur température brute
+    CriticalWaterTemp: 90,                      // Seuil critique sur température brute
     CriticalWaterHysteresis: 5.0,               // Hystérésis de sortie d'urgence critique (°C)
 
     // --- SEUILS DELTA (Eau) ---
@@ -335,7 +334,6 @@ function validateConfigRange(key, value) {
 		case "EmergencyRuntimeMinute":
 
         // --- RÉGULATION HYDRAULIQUE ---
-        case "EmergencyWaterTemp":
         case "DynActivationDelta":
         case "StdActivationDelta":
         case "EmergencyDelta":
@@ -1254,10 +1252,8 @@ function buildMonitoring(status, powerW, criticalOutletRaw, overdueReadSequence)
         manualEmergency: isManualEmergency ? 1 : 0,
         manual_emergency_diag: getEmergencyDiagnostic(isManualEmergency, pendingMs), //*
         thermal_emergency_diag: status === "OK" ? getEmergencyDiagnostic(isEmergency || criticalOutletActive, pendingMs) : null, //*
-        emergency_temp: null,                                       //*
         emergency_delta: null,                                      //*
         delta_threshold_reached: null,                              //*
-        water_temp_threshold_exceeded: null,                        //*
         restart_candidate: null,                                    //*
         delta_heat_candidate: null,                                 //*
         extinction_interrupted_at_step: null,                       //*
@@ -1453,7 +1449,6 @@ function mainLoop() {
 		
 		// Observations thermiques élémentaires
         let deltaThresholdReached = delta >= CONFIG.EmergencyDelta;
-        let waterTempThresholdExceeded = avgWOut > CONFIG.EmergencyWaterTemp;
         // Qualification expérimentale du rallumage
         let restartCandidate = !isRunning && isExtinguished && isHeatingUp && hasThermalGain && delta >= CONFIG.MinWaterDeltaForStart;
         // Qualification expérimentale d'une chauffe avec delta élevé
@@ -1462,9 +1457,8 @@ function mainLoop() {
         let extinctionInterruptedAtStep = null;
         // Qualification des urgences thermiques
         let emergencyByDelta = deltaThresholdReached && slopeAllowsDelta;
-        let emergencyByTemperature = waterTempThresholdExceeded;
 
-        isEmergency = emergencyByDelta || emergencyByTemperature;
+        isEmergency = emergencyByDelta;
         if (criticalOutletActive || isEmergency)
             applyEmergencyEffects("THERMAL_EMERGENCY");
 
@@ -1603,9 +1597,6 @@ function mainLoop() {
                     smartLog(lastReason); 
                 } else {
 					let reason = isEmergency ? "SÉCURITÉ URGENCE" : "Standard";
-					if (emergencyByTemperature)
-						reason += " | Température départ (" + avgWOut.toFixed(1) + "° > " + CONFIG.EmergencyWaterTemp + "°)";
-
 					if (emergencyByDelta)
 						reason += " | Delta urgence (" + delta.toFixed(1) + "° >= " + CONFIG.EmergencyDelta + "°)";
 
@@ -1678,10 +1669,8 @@ function mainLoop() {
         payload.water_in_raw = wIn;
 
         // Enrichissement des états thermiques
-        payload.emergency_temp = emergencyByTemperature ? 1 : 0;
         payload.emergency_delta = emergencyByDelta ? 1 : 0;
         payload.delta_threshold_reached = deltaThresholdReached ? 1 : 0;
-        payload.water_temp_threshold_exceeded = waterTempThresholdExceeded ? 1 : 0;
         payload.restart_candidate = thermalWindowReady ? (restartCandidate ? 1 : 0) : null;
         payload.delta_heat_candidate = thermalWindowReady ? (deltaHeatCandidate ? 1 : 0) : null;
         payload.extinction_interrupted_at_step = extinctionInterruptedAtStep;
