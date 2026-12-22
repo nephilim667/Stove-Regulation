@@ -837,7 +837,7 @@ function ackPowerFault(cmd) {
     // Validation de la session et de la révision
     if (manualSession === null || cmd.session !== manualSession ||cmd.revision !== powerFaultRevision) return false;
     // Vérification de la cohérence du diagnostic
-    if (!powerStorageValid || powerFaultLatched === null || powerFaultActive !== null || relayCommandPending || relayReadSequence !== relayCommandSequence) return false;
+    if (!powerStorageValid || powerFaultLatched === null || powerFaultActive !== null || getRelayReadStatus() !== "CURRENT") return false;
     // Seul un diagnostic électrique cohérent permet l'acquittement
     if (powerDiagnostic !== "OFF" && powerDiagnostic !== "POWER_DETECTED") return false;
     // Persistance de l'acquittement
