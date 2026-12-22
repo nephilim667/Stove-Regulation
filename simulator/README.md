@@ -124,6 +124,16 @@ Le départ brut active le mode critique dès 90 °C par défaut. Après activati
 
 La pente est imposée par le test. La réponse physique de la V3V et du ballon à chaque palier reste à mesurer.
 
+## B5.5.1 — Arrêt manuel MQTT et palier du primaire
+
+Pour isoler ces dix scénarios, lancer `node --test --test-name-pattern='B5[.]5[.]1' simulator/primary.test.cjs` depuis la racine.
+
+- Après six minutes d’observation ou une minute dans chacun des quatre paliers, le banc envoie `{"isRunning":false}`. Avant la réponse RPC, il vérifie la commande OFF unique, le verrou, la remise à zéro des compteurs et l’écriture de zéro dans `number:200`. Une demande répétée reste sans effet. La reprise MQTT ne restaure aucun ancien palier.
+- Si le composant est indisponible, le palier interne et la télémétrie du cycle suivant valent déjà zéro. La prochaine synchronisation avec un composant disponible écrit zéro une seule fois.
+- Une urgence manuelle, un départ critique, un défaut d’acquisition ou une urgence par ΔT font chacun refuser la demande OFF.
+
+`b.stepComponent.writes` recense les appels simulés à `setValue`. Avec `b.stepComponent.available = false`, la recherche du composant renvoie `null`. La simulation ne confirme ni l’écriture sur le Shelly ni la lecture par la V3V.
+
 ## Limites
 
 Seul le primaire est exécuté. Le secondaire, les timers différés, le réseau, les sorties physiques et les écritures interrompues par une coupure ne sont pas simulés. La copie du stockage suppose les écritures terminées. Le banc ne reproduit ni les limites de mémoire du Shelly ni la dynamique hydraulique. Exécuter uniquement du code de confiance.

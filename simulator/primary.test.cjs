@@ -1788,3 +1788,95 @@ for (const stage of [1, 2, 3, 4]) {
         assert.equal(b.inspect('isExtinguished'), false);
     });
 }
+
+// B5.5.1 — Arrêt manuel pendant l’observation ou une minute après l’entrée au palier.
+const manualStop = { isRunning: false };
+const steadyWater = { on: true, out: 66, inlet: 63, body: 48 };
+
+function extinctionInProgress(stage) {
+    const b = thermalRun(steadyWater);
+    const cycles = stage === 0 ? 36 : 120 + (stage - 1) * 60 + 6;
+    for (let i = 0; i < cycles; i++) b.step(steadyWater);
+    assert.equal(b.inspect('extinctionStep'), stage);
+    assert.equal(b.stepComponent.writes.at(-1), stage);
+    assert.ok(b.inspect('stabilityCounterMs > 0 && baseDeltaForStability > 0'));
+    if (stage > 0) assert.equal(b.inspect('extinctionTimerMs'), 60000);
+    return b;
+}
+
+for (const stage of [0, 1, 2, 3, 4]) {
+    const label = stage === 0 ? 'l’observation' : 'le palier ' + stage;
+    test('B5.5.1 — Arrêt MQTT et reprise pendant ' + label, () => {
+        const b = extinctionInProgress(stage);
+        const writes = b.stepComponent.writes;
+        const before = writes.length;
+        b.send(manualStop);
+
+        // Vérifier avant toute réponse RPC et avant le cycle de télémétrie suivant.
+        assert.deepEqual(targets(b), [true, false]);
+        assert.deepEqual(writes.slice(before), [0]);
+        assert.equal(b.inspect('isRunning'), false);
+        assert.equal(b.inspect('isExtinguished'), true);
+        for (const key of ['extinctionStep', 'extinctionTimerMs', 'stabilityCounterMs',
+            'currentStabMin', 'baseDeltaForStability']) assert.equal(b.inspect(key), 0, key);
+
+        b.send(manualStop);
+        b.commands[1].reply();
+        const stopped = b.step({ ...steadyWater, on: false });
+        assert.equal(stopped.running, 0);
+        assert.equal(stopped.extinction_step, 0);
+        assert.equal(stopped.stability, 0);
+        assert.deepEqual(writes.slice(before), [0]);
+        assert.deepEqual(targets(b), [true, false]);
+
+        b.send(start);
+        b.commands[2].reply();
+        const resumed = b.step(steadyWater);
+        assert.equal(resumed.running, 1);
+        assert.equal(resumed.extinction_step, 0);
+        assert.equal(b.inspect('isExtinguished'), false);
+        assert.ok(writes.slice(before).every(value => value === 0));
+        assert.deepEqual(targets(b), [true, false, true]);
+    });
+}
+
+test('B5.5.1 — number:200 indisponible, synchronisation dès le prochain cycle disponible', () => {
+    const b = extinctionInProgress(3);
+    const component = b.stepComponent;
+    const before = component.writes.length;
+    component.available = false;
+    b.send(manualStop);
+    assert.deepEqual(targets(b), [true, false]);
+    assert.equal(b.inspect('extinctionStep'), 0);
+    b.commands[1].reply();
+    const stopped = { ...steadyWater, on: false };
+    assert.equal(b.step(stopped).extinction_step, 0);
+    assert.equal(component.writes.length, before);
+    component.available = true;
+    b.step(stopped);
+    b.step(stopped);
+    assert.deepEqual(component.writes.slice(before), [0]);
+    assert.deepEqual(targets(b), [true, false]);
+});
+
+for (const [cause, activate] of [
+    ['isManualEmergency', b => b.send(emergency)],
+    ['criticalOutletActive', b => b.step(criticalOutlet)],
+    ['acquisitionFault', b => b.step({ ...steadyWater, inlet: null })],
+    ['isEmergency', b => {
+        for (let i = 1; i <= 18; i++)
+            b.step({ on: true, out: 72, inlet: 57, body: 48 + i * 0.1 });
+    }]
+]) {
+    test('B5.5.1 — Refus de l’arrêt MQTT pour ' + cause, () => {
+        const b = extinctionInProgress(2);
+        activate(b);
+        assert.equal(b.inspect(cause), true);
+        const before = b.stepComponent.writes.length;
+        b.send(manualStop);
+        assert.equal(b.inspect('isRunning'), true);
+        assert.equal(b.inspect('isExtinguished'), false);
+        assert.equal(b.stepComponent.writes.length, before);
+        assert.deepEqual(targets(b), [true]);
+    });
+}

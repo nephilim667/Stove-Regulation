@@ -18,6 +18,7 @@ function startScript(storage, uptime, wallOffset) {
     const commands = [];
     const subscriptions = new Map();
     const monitoring = [];
+    const stepComponent = { available: true, writes: [] };
 
     function call(method, params, callback, userData) {
         switch (method) {
@@ -64,7 +65,12 @@ function startScript(storage, uptime, wallOffset) {
                 if (topic === 'shelly/stove/monitoring') monitoring.push(JSON.parse(payload));
             }
         },
-        Virtual: { getHandle: () => ({ setValue() {} }) },
+        Virtual: {
+            getHandle(id) {
+                if (id !== 'number:200' || !stepComponent.available) return null;
+                return { setValue(value) { stepComponent.writes.push(value); } };
+            }
+        },
         print() {}
     });
     script.runInContext(context);
@@ -116,7 +122,7 @@ function startScript(storage, uptime, wallOffset) {
     }
 
     return {
-        advance, begin, respond, step, send, configure, commands, monitoring,
+        advance, begin, respond, step, send, configure, commands, monitoring, stepComponent,
         // Nouveau contexte, copie du stockage et aucune réponse héritée.
         restart({ reboot = false } = {}) {
             const nextUptime = reboot ? 0 : uptime;
