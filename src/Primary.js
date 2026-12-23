@@ -18,7 +18,7 @@ let CONFIG = {
     ManualOverrideMinutes: 30,
 
     // --- DIAGNOSTIC ÉLECTRIQUE DU CIRCULATEUR ---
-    PowerDetectionThresholdW: 0,
+    PowerDetectionThresholdW: 5.0,
     PowerFaultDelayMs: 20000,
 
     // --- ANALYSE DE TENDANCE (Pierre ollaire) ---
