@@ -1880,3 +1880,78 @@ for (const [cause, activate] of [
         assert.deepEqual(targets(b), [true]);
     });
 }
+
+// B5.6.2 — Contrat MQTT indépendant de l’ordre des propriétés JSON.
+const monitoringKeys = [
+    'packet_id', 'script_version', 'acquisition_status', 'acquisition_fault', 'thermal_window_ready',
+    'water_out_raw', 'water_in_raw', 'body_temp_raw', 'water_out', 'water_in', 'body_temp', 'delta',
+    'water_out_slope', 'water_in_slope', 'water_common_slope', 'body_slope', 'delta_slope',
+    'running', 'restart_candidate', 'delta_heat_candidate', 'stability', 'extinction_step',
+    'extinction_locked', 'extinction_interrupted_at_step', 'critical_outlet_raw', 'critical_outlet_active',
+    'priority_circulation_requested', 'priority_relay_case', 'emergency_active', 'manualEmergency',
+    'manual_emergency_diag', 'thermal_emergency_diag', 'emergency_delta', 'delta_threshold_reached',
+    'relay', 'relay_valid', 'relay_source', 'relay_errors', 'relay_device_error', 'relay_read_status',
+    'relay_mismatch', 'relay_command_pending_ms', 'relay_command_overdue', 'relay_overdue_observation',
+    'relay_overdue_count', 'relay_overdue_span_ms', 'relay_power_w', 'power_diag', 'power_fault_active',
+    'power_fault_latched', 'power_fault_revision', 'power_storage_valid', 'device_fault_latched',
+    'device_fault_revision', 'device_storage_valid', 'retry_simulated', 'retry_storage_valid',
+    'retry_device_error_seen', 'manual_session', 'manual_override_revision', 'manual_override_remaining_s',
+    'secondary_on', 'secondary_valid', 'secondary_fail_count', 'message'
+].sort();
+
+function checkMonitoring(p, status, raw, locked) {
+    assert.equal(p.acquisition_status, status);
+    assert.deepEqual(Object.keys(p).sort(), monitoringKeys);
+    assert.equal(p.body_temp_raw, raw);
+    assert.equal(p.extinction_locked, locked);
+}
+
+test('B5.6.2 — 65 clés, corps brut distinct du lissage dès la deuxième mesure', () => {
+    const b = createBench();
+    assert.equal(new Set(monitoringKeys).size, 65);
+    checkMonitoring(b.step({ body: 50 }), 'OK', 50, 0);
+    const p = b.step({ body: 53.625 });
+    checkMonitoring(p, 'OK', 53.625, 0);
+    assert.equal(p.body_temp, 51.8125);
+    assert.equal(p.thermal_window_ready, 0);
+});
+
+for (const [label, sample, status, raw] of [
+    ['départ absent', { out: null, body: 53.625 }, 'TEMP_INVALID', 53.625],
+    ['retour absent et corps à zéro', { inlet: null, body: 0 }, 'TEMP_INVALID', 0],
+    ['corps absent', { body: null }, 'TEMP_INVALID', null],
+    ['corps invalide', { body: '53.625' }, 'TEMP_INVALID', null],
+    ['lecture RPC en échec', lost, 'RPC_ERROR', null]
+]) {
+    test('B5.6.2 — Verrou conservé et mesure qualifiée, ' + label, () => {
+        const b = thermalRun(steadyWater);
+        b.send(manualStop);
+        b.commands[1].reply();
+        const p = b.step(sample);
+        checkMonitoring(p, status, raw, 1);
+        assert.equal(p.body_temp, null);
+        assert.equal(p.acquisition_fault, 1);
+    });
+}
+
+test('B5.6.2 — Verrou visible après arrêt manuel et levé à la reprise MQTT', () => {
+    const b = extinctionInProgress(3);
+    checkMonitoring(b.step(steadyWater), 'OK', 48, 0);
+    b.send(manualStop);
+    b.commands[1].reply();
+    checkMonitoring(b.step({ ...steadyWater, on: false }), 'OK', 48, 1);
+    b.send(start);
+    b.commands[2].reply();
+    checkMonitoring(b.step(steadyWater), 'OK', 48, 0);
+});
+
+test('B5.6.2 — Verrou publié dès la décision OFF en fin de palier 4', () => {
+    const b = extinctionInProgress(4);
+    // Une minute déjà écoulée, il reste 54 cycles avant la fin du palier.
+    for (let i = 1; i < 54; i++) checkMonitoring(b.step(steadyWater), 'OK', 48, 0);
+    const p = b.step(steadyWater);
+    checkMonitoring(p, 'OK', 48, 1);
+    assert.equal(p.running, 0);
+    assert.equal(p.extinction_step, 0);
+    assert.deepEqual(targets(b), [true, false]);
+});

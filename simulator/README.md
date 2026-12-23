@@ -134,6 +134,13 @@ Pour isoler ces dix scénarios, lancer `node --test --test-name-pattern='B5[.]5[
 
 `b.stepComponent.writes` recense les appels simulés à `setValue`. Avec `b.stepComponent.available = false`, la recherche du composant renvoie `null`. La simulation ne confirme ni l’écriture sur le Shelly ni la lecture par la V3V.
 
+## B5.6.2 — Contrat de télémétrie du primaire
+
+Lancer `node --test --test-name-pattern='B5[.]6[.]2' simulator/primary.test.cjs` pour les huit scénarios. Le banc compare les noms des 65 propriétés du JSON, sans imposer leur ordre, pour les statuts `OK`, `TEMP_INVALID` et `RPC_ERROR`.
+
+- `body_temp_raw` conserve la dernière mesure du cycle en °C avant lissage. Si une sonde d’eau manque, une mesure valide du corps reste disponible, y compris à 0 °C. Une mesure du corps absente ou invalide et un échec RPC donnent `null`.
+- `extinction_locked` vaut 1 lorsque le verrou est actif, y compris pendant une acquisition dégradée. Le banc vérifie sa pose à l’arrêt manuel ou en fin de palier 4 et sa levée lors de la reprise MQTT. Le verrou indique une décision logique du primaire, indépendamment de la confirmation du relais.
+
 ## Limites
 
 Seul le primaire est exécuté. Le secondaire, les timers différés, le réseau, les sorties physiques et les écritures interrompues par une coupure ne sont pas simulés. La copie du stockage suppose les écritures terminées. Le banc ne reproduit ni les limites de mémoire du Shelly ni la dynamique hydraulique. Exécuter uniquement du code de confiance.
