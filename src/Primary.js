@@ -51,7 +51,7 @@ let CONFIG = {
     ExtinctionStep2TimeMin: 10,                 // Durée du palier 2
 	ExtinctionStep3TimeMin: 10,                 // Durée du palier 3
     ExtinctionStep4TimeMin: 10,                 // Durée du palier 4
-    StabilityMinDelta: 5.5,                     // En dessous de ce delta, on commence a compter (+threshold)
+    StabilityMinDelta: 4.0,                     // En dessous de ce delta, on commence a compter (+threshold)
     StabilitySlopeThreshold: 0.3,               // En dessous de cette pente du corp, on commence à compter (+delta)
     StabilityDeltaThreshold: 0.5,               // En dessous de cette pente de Delta, on commence à compter (+corp)
     DeltaRecoveryThreshold: 0.3,                // Si la pense de Delta remonte de +0.3°, on annule l'extinction
