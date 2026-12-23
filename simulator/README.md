@@ -141,6 +141,12 @@ Lancer `node --test --test-name-pattern='B5[.]6[.]2' simulator/primary.test.cjs`
 - `body_temp_raw` conserve la dernière mesure du cycle en °C avant lissage. Si une sonde d’eau manque, une mesure valide du corps reste disponible, y compris à 0 °C. Une mesure du corps absente ou invalide et un échec RPC donnent `null`.
 - `extinction_locked` vaut 1 lorsque le verrou est actif, y compris pendant une acquisition dégradée. Le banc vérifie sa pose à l’arrêt manuel ou en fin de palier 4 et sa levée lors de la reprise MQTT. Le verrou indique une décision logique du primaire, indépendamment de la confirmation du relais.
 
+## B5.7.3.1 — Diagnostic électrique du primaire
+
+Le seuil par défaut est de 5 W. Les six essais à 4,9, 5 et 5,1 W couvrent les deux états du relais. À 5 W exactement, le primaire considère la puissance comme non détectée. Une incohérence présente à 0, 10 et 20 s devient active et mémorisée à la troisième lecture.
+
+Deux scénarios reprennent des valeurs de l’historique HA de décembre 2026 à la cadence simulée de 10 s. Le 18, la puissance passe de 2,8 à 45 W au démarrage. Le 23, une lecture isolée à 45,3 W s’intercale entre deux zéros après arrêt. Le banc vérifie que ces anomalies isolées ne sont pas mémorisées. Les horaires HA ne permettent pas de connaître les valeurs RPC entre deux publications. La puissance mesurée ne confirme pas le débit hydraulique.
+
 ## Limites
 
 Seul le primaire est exécuté. Le secondaire, les timers différés, le réseau, les sorties physiques et les écritures interrompues par une coupure ne sont pas simulés. La copie du stockage suppose les écritures terminées. Le banc ne reproduit ni les limites de mémoire du Shelly ni la dynamique hydraulique. Exécuter uniquement du code de confiance.

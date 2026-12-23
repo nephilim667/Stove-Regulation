@@ -1957,3 +1957,40 @@ test('B5.6.2 — Verrou publié dès la décision OFF en fin de palier 4', () =>
     assert.equal(p.extinction_step, 0);
     assert.deepEqual(targets(b), [true, false]);
 });
+
+// B5.7.3.1 — Seuil par défaut et confirmation après 20 s de lectures exploitables.
+for (const [on, power, diag, fault] of [
+    [true, 4.9, 'NO_POWER', true],
+    [true, 5, 'NO_POWER', true],
+    [true, 5.1, 'POWER_DETECTED', false],
+    [false, 4.9, 'OFF', false],
+    [false, 5, 'OFF', false],
+    [false, 5.1, 'UNEXPECTED_POWER', true]
+]) {
+    test('B5.7.3.1 — Relais ' + (on ? 'ON' : 'OFF') + ' à ' + power + ' W', () => {
+        const b = createBench();
+        assert.equal(b.inspect('CONFIG.PowerDetectionThresholdW'), 5);
+        for (const elapsed of [0, 10, 20]) {
+            const p = b.step({ on, power });
+            const expected = fault && elapsed === 20 ? diag : null;
+            assert.equal(p.power_diag, diag);
+            assert.equal(p.power_fault_active, expected);
+            assert.equal(p.power_fault_latched, expected);
+        }
+    });
+}
+
+for (const [label, on, powers, diagnostics] of [
+    ['Démarrage du 18 décembre', true, [2.8, 45, 45], ['NO_POWER', 'POWER_DETECTED', 'POWER_DETECTED']],
+    ['Retour isolé après arrêt du 23 décembre', false, [0, 45.3, 0, 0], ['OFF', 'UNEXPECTED_POWER', 'OFF', 'OFF']]
+]) {
+    test('B5.7.3.1 — ' + label + ' sans mémorisation', () => {
+        const b = createBench();
+        powers.forEach((power, i) => {
+            const p = b.step({ on, power });
+            assert.equal(p.power_diag, diagnostics[i]);
+            assert.equal(p.power_fault_active, null);
+            assert.equal(p.power_fault_latched, null);
+        });
+    });
+}
