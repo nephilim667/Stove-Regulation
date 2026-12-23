@@ -1588,6 +1588,8 @@ for (const [id, sample, hold, entersAtFour] of [
 ]) {
     test(id + ' — La pente du corps interrompt le palier 1 à ΔT constant', () => {
         const b = thermalRun(sample);
+        b.configure({ StabilityMinDelta: 5.5 });
+        assert.equal(b.inspect('CONFIG.StabilityMinDelta'), 5.5);
         for (let i = 1; i <= 120 + hold; i++)
             assert.equal(b.step(sample).extinction_step, i < 120 ? 0 : 1);
 
@@ -1607,7 +1609,7 @@ for (const [id, sample, hold, entersAtFour] of [
 
     test(id + ' — Même plateau avec un seuil de stagnation de 4 °C', () => {
         const b = thermalRun(sample);
-        b.inspect('CONFIG.StabilityMinDelta = 4');
+        assert.equal(b.inspect('CONFIG.StabilityMinDelta'), 4);
         for (let i = 1; i <= 120; i++) {
             const p = b.step(sample);
             assert.equal(p.extinction_step, entersAtFour && i === 120 ? 1 : 0);
