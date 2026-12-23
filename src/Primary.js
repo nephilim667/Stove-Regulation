@@ -1245,6 +1245,7 @@ function buildMonitoring(status, powerW, criticalOutletRaw, overdueReadSequence)
         priority_circulation_requested: priority ? 1 : 0,        //*
         priority_relay_case: priority ? getPriorityRelayCase(pendingMs) : null, //*
         water_in_raw: null,                                         //*
+        body_temp_raw: null,                                        //*
         thermal_window_ready: 0,                                    //*
         acquisition_fault: acquisitionFault ? 1 : 0,                //*
         emergency_active: hasActiveEmergency() ? 1 : 0,             //*
@@ -1289,6 +1290,7 @@ function buildMonitoring(status, powerW, criticalOutletRaw, overdueReadSequence)
         secondary_valid: secondaryValid ? 1 : 0,                    //*
         secondary_fail_count: secondaryFailCount,                   //*
         extinction_step: extinctionStep,
+        extinction_locked: isExtinguished ? 1 : 0,                  //*
         message: status === "OK" ? lastReason : status
     };
 }
@@ -1392,6 +1394,7 @@ function mainLoop() {
 
             if (isValidNumber(wOut)) degraded.water_out_raw = wOut;
             if (isValidNumber(wIn)) degraded.water_in_raw = wIn;
+            if (isValidNumber(sBody)) degraded.body_temp_raw = sBody;
 
             publishMonitoring(degraded);
             smartLog("Erreur : Sonde(s) thermique(s) invalide(s)");
@@ -1667,6 +1670,7 @@ function mainLoop() {
         payload.water_common_slope = waterCommonSlope;
         payload.water_out_raw = wOut;
         payload.water_in_raw = wIn;
+        payload.body_temp_raw = sBody;
 
         // Enrichissement des états thermiques
         payload.emergency_delta = emergencyByDelta ? 1 : 0;
