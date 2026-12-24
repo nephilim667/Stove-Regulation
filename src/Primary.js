@@ -1014,12 +1014,14 @@ function resetStepAndCounter() {
 
 // --- FONCTION DE MISE A JOUR DU COMPOSANT EXTINCTION STEP ---
 function syncExtinctionStep() {
-    if (lastExtinctionStep === extinctionStep) return;
+    let exposedStep = hasActiveEmergency() ? -1 : extinctionStep;
+
+    if (lastExtinctionStep === exposedStep) return;
 
     let stepComponent = Virtual.getHandle("number:" + CONFIG.StepComponentId);
     if (stepComponent) {
-        stepComponent.setValue(extinctionStep);
-        lastExtinctionStep = extinctionStep;
+        stepComponent.setValue(exposedStep);
+        lastExtinctionStep = exposedStep;
     }
 }
 
@@ -1792,6 +1794,8 @@ MQTT.subscribe(CONFIG.MqttControlTopic, function(topic, payload) {
         isManualEmergency = data.isEmergency;
         if (isManualEmergency)
             applyEmergencyEffects("MANUAL_EMERGENCY");
+        else
+            syncExtinctionStep();
 
         // Demande immédiate de circulation
         if (isManualEmergency && !isRunning)
