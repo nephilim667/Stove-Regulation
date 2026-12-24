@@ -1,10 +1,10 @@
 # Suivi de travail du primaire
 
-## Point de reprise du 22 décembre 2026
+## Point de reprise du 24 décembre 2026
 
-Référence de simulation [B5.4.6.2](https://github.com/nephilim667/Stove-Regulation/blob/da2f3aa0e282fb3355f0913243092bbfd94b8556/src/Primary.js) · [Banc B5.4.6.3](https://github.com/nephilim667/Stove-Regulation/commit/f9dac0d165367f65e1697fceecfb87ebcdabf982) · [280 tests réussis dans GitHub Actions](https://github.com/nephilim667/Stove-Regulation/actions/runs/51134144029). La reprise reste simulée. La mise en production et la nouvelle interface de maintenance sont à venir.
+Référence de simulation [B5.7.4.2](https://github.com/nephilim667/Stove-Regulation/blob/e6d97a46eafe5cee5dde534b988212886ac27fc5/src/Primary.js) · [Banc B5.7.4.3](https://github.com/nephilim667/Stove-Regulation/commit/37eac4787c186d4ab192356b87f03a2ecfacda2b) · [316 tests réussis dans GitHub Actions](https://github.com/nephilim667/Stove-Regulation/actions/runs/51609786619). La reprise reste simulée. La mise en production et la nouvelle interface de maintenance sont à venir.
 
-**Édition 0.1.18** · [Architecture et flux](./Primary_Architecture_et_flux_v0.1.18_FR.pdf) · [Cahier mathématique](./Primary_Cahier_mathematique_v0.1.18_FR.pdf). À chaque évolution fonctionnelle documentée, mettre les deux PDF à jour avec les diagrammes et les références du code.
+**Édition 0.1.19** · [Architecture et flux](./Primary_Architecture_et_flux_v0.1.19_FR.pdf) · [Cahier mathématique](./Primary_Cahier_mathematique_v0.1.19_FR.pdf). À chaque évolution fonctionnelle documentée, mettre les deux PDF à jour avec les diagrammes et les références du code.
 
 | Étape | Comportement vérifié sur le banc |
 | --- | --- |
@@ -22,12 +22,86 @@ Référence de simulation [B5.4.6.2](https://github.com/nephilim667/Stove-Regula
 | [B5.4.6.1](https://github.com/nephilim667/Stove-Regulation/commit/cafc4fb943326befb810c4622877d0ea5df4b6a9) | Le départ critique seul peut rendre la tentative simulée éligible. |
 | [B5.4.6.2](https://github.com/nephilim667/Stove-Regulation/commit/da2f3aa0e282fb3355f0913243092bbfd94b8556) | Retrait du seuil lissé à 75 °C. Départ critique brut à 90 °C par défaut. |
 | [B5.4.6.3](https://github.com/nephilim667/Stove-Regulation/commit/f9dac0d165367f65e1697fceecfb87ebcdabf982) | Hystérésis, configuration MQTT et reprise pendant chacun des quatre paliers. |
+| [B5.5.1](https://github.com/nephilim667/Stove-Regulation/commit/69ada804ba0da218ae7162449ced267709bc935f) | Arrêt MQTT accepté, remise à zéro du palier et verrouillage. |
+| [B5.6.2](https://github.com/nephilim667/Stove-Regulation/commit/7f0ff2698f2b97e47a5bad39779a5172678e27bd) | Contrat de 65 champs avec `body_temp_raw` et `extinction_locked`. |
+| [B5.7.1](https://github.com/nephilim667/Stove-Regulation/commit/af372aa9b933a9bcafeebb3b9f071d41a0758622) | Seuil de stagnation par défaut de 4 °C. |
+| [B5.7.3.1](https://github.com/nephilim667/Stove-Regulation/commit/915996a47a4d9c9a5472a680d8b91d930aa616f6) | Détection de puissance au-dessus de 5 W et confirmation sur 20 s. |
+| [B5.7.4.2](https://github.com/nephilim667/Stove-Regulation/commit/e6d97a46eafe5cee5dde534b988212886ac27fc5) | Publication de `-1` dans `number:200` pendant toute urgence active. |
+| [B5.7.4.3](https://github.com/nephilim667/Stove-Regulation/commit/37eac4787c186d4ab192356b87f03a2ecfacda2b) | Dix tests du signal d’urgence, des superpositions et du retour au palier courant. |
 
 **Publication d’une nouvelle édition** — conserver dans `Documentations/` les deux PDF courants, ce suivi et les illustrations utilisées dans `figures/`. Regrouper les documents remplacés dans un ZIP par édition, vérifier son contenu avant retrait des anciennes copies et actualiser l’[index des archives](../Archives/README.md) ainsi que les liens du README.
 
+## B5.7.4 — Signal d’urgence et palier interne
+
+**Le primaire publie la demande. L’ouverture à 100 % reste à implémenter et à vérifier côté V3V.** Tant que la vanne ne traite pas cette valeur, sa position ne peut pas être déduite du signal. Une perte de communication reste un cas distinct.
+
+```mermaid
+flowchart TD
+    M["Urgence MQTT"] --> E{"Au moins une urgence active ?"}
+    A["Acquisition en défaut ou en récupération"] --> E
+    C["Départ critique avec hystérésis"] --> E
+    D["Delta qualifié par la pente"] --> E
+    E -->|Oui| U["Palier interne à 0 et signal à −1"]
+    E -->|Non| P["Signal égal au palier courant de 0 à 4"]
+    U --> V["Synchroniser number:200"]
+    P --> V
+```
+
+[La synchronisation du primaire](https://github.com/nephilim667/Stove-Regulation/blob/e6d97a46eafe5cee5dde534b988212886ac27fc5/src/Primary.js#L1016) compare la valeur exposée à la dernière écriture. La sentinelle interne `-99` sert uniquement à invalider le cache. Un composant absent peut être synchronisé dès son retour si l’urgence persiste. Un défaut électrique ou matériel seul ne suffit pas à activer le signal.
+
+**Exemple de superposition.** Une urgence MQTT interrompt le palier 3. Le départ atteint 90 °C. La levée manuelle laisse le signal à −1, y compris à 85 °C. À 84,9 °C sans autre urgence, il revient à zéro. Le palier 3 ne reprend pas. Après défaut d’acquisition, les réglages actuels exigent 18 mesures valides continues. Le démarrage nominal seul ne déclenche pas ce défaut.
+
+La [V3V actuelle](https://github.com/nephilim667/Stove-Regulation/blob/37eac4787c186d4ab192356b87f03a2ecfacda2b/src/V3V.js#L317) traite les paliers 1 à 4 et la régulation à zéro. La future règle à −1 devra être vérifiée notamment lorsque le relais est déclaré OFF. Les dix cas B5.7.4.3 couvrent le primaire uniquement.
+
+## B5.5 à B5.7 — Commandes, mesures et réglages
+
+- **Arrêt manuel.** Un arrêt MQTT accepté en marche pose le verrou, annule la progression et synchronise zéro avant l’acquittement RPC. Une urgence active empêche cet arrêt. La reprise ne restaure aucun palier.
+- **Télémétrie.** Le [contrat des 65 propriétés](../simulator/primary.test.cjs#L1887) est testé pour `OK`, `TEMP_INVALID` et `RPC_ERROR`. Dans le CSV, conserver séparément `emergency_active`, `extinction_step` et `extinction_locked`. Aucune colonne supplémentaire ne doit être supposée pour la position réelle de la vanne.
+- **Stagnation.** La valeur de démarrage de `StabilityMinDelta` est 4 °C. Une modification dynamique seule ne persiste pas au redémarrage. Le profil de 4,9 °C sur une heure laisse le compteur à zéro avec ce réglage.
+- **Migration HA.** Sur les 27 commandes numériques du YAML du 13 décembre, les 754 valeurs individuelles essayées sur 21 clés sont acceptées. Retirer `SmoothingMinutes`, `StdDeactivationDelta`, `EmergencyWaterTemp`, `MinWaterTemp` et `HeatPumpProtectionDiff`. Afficher `SmoothingSeconds` et `CheckIntervalMs` en lecture seule. La nouvelle logique critique porte sur le départ brut. Ne pas recopier 75 °C dans `CriticalWaterTemp`.
+
+### Diagnostic électrique du Wilo Para 15/6-43/SC
+
+```mermaid
+flowchart TD
+    A{"Lecture exploitable ?"} -->|Non| B["Effacer la temporisation candidate"]
+    A -->|Oui| C{"Relais et puissance cohérents au seuil de 5 W ?"}
+    C -->|Non| D["Qualifier NO_POWER ou UNEXPECTED_POWER"]
+    C -->|Oui| E["Qualifier le retour normal si défaut actif"]
+    D --> F{"Même anomalie depuis 20 s ?"}
+    F -->|Oui| G["Activer et mémoriser le défaut"]
+    F -->|Non| H["Continuer les observations"]
+    E --> I["Après 20 s lever le défaut actif et garder la mémoire"]
+```
+
+La détection exige une puissance strictement supérieure à 5 W. À 5 W, une sortie ON donne `NO_POWER` et une sortie OFF donne `OFF`. Une mesure absente ou négative donne `UNKNOWN`. La confirmation dépend des lectures qualifiées, notamment après un dépassement RPC.
+
+Du 16 au 23 décembre, les 3 803 lignes de puissance et 161 événements de relais dédoublonnés ont été rapprochés en heure de Paris. Les relevés ci-dessous excluent les données inconnues, les 20 s de part et d’autre des transitions et l’intervention du 18 entre 14 h 12 et 16 h 45.
+
+| Régime | Lectures | Minimum | Médiane | Maximum |
+|---|---:|---:|---:|---:|
+| ON avant intervention | 1 097 | 29,3 W | 45,1 W | 47,3 W |
+| ON après intervention | 2 444 | 43,9 W | 45,1 W | 45,5 W |
+| OFF avant et après | 18 | 0 W | 0 W | 0 W |
+
+Le 23 à 01 h 19, HA indique 45,3 W après OFF, puis zéro environ 23 s plus tard. Le banc teste une seule lecture positive entre deux zéros. Vérifier la durée réelle côté RPC avec `relay_power_w`, `relay_read_status`, `power_diag` et les deux états de défaut. La consommation ne mesure pas le débit.
+
+## B5.8.1 — Relevé matériel et prochaine étape
+
+Le Shelly 1PM Gen4 sous firmware 2.2.2 expose les températures 100 (retour), 101 (corps), 102 (départ), le relais 0 et `number:200` de −1 à 5, par pas de 1, non persistant avec valeur initiale 0. Le primaire interroge la sortie 0 du secondaire tous les six cycles en régime nominal. Le premier échec invalide la lecture et le troisième ramène l’état rapporté à OFF.
+
+| Mesure du 24 décembre | Résultat |
+|---|---|
+| Script 1, Watchdog | 210 octets courants, pic individuel de 728. Vérifie le script 2 toutes les 60 s et demande son démarrage si la réponse indique un arrêt. |
+| Script 2, primaire historique | 27 584 octets de source, 5 782 octets courants, pic de 21 364 octets. |
+| Mémoire JavaScript partagée | 25 200 octets au total dont 19 208 libres à la lecture. Les pics ne sont pas nécessairement simultanés. |
+| Candidat e6d97a4 | 77 943 octets UTF-8. Essai en mémoire à 49 041 octets, soit 37,1 % de réduction. |
+
+**B5.8.2 est la prochaine étape.** Définir les règles de compactage, puis préparer l’outil Python, le contrôle d’équivalence et l’intégration continue. L’essai Node.js conserve les identifiants, retire les commentaires et réduit les espaces entre les éléments lexicaux. L’arbre syntaxique hors positions est identique et les 316 tests passent. Aucun fichier de production n’est livré par cet essai. La capacité de chargement, les pics mémoire et le fonctionnement du candidat sur Shelly restent à qualifier.
+
 ## B5.4 — Bilan de la campagne thermique
 
-Le [banc de simulation](../simulator/README.md) exécute 280 tests, dont 28 pour B5.4. Les essais reproductibles utilisent des profils synthétiques. Les anciens journaux décrivent le script déployé à l’époque, avec les paramètres de chaque flambée.
+Le [banc de simulation](../simulator/README.md) exécute 316 tests, dont 28 pour B5.4. Les essais reproductibles utilisent des profils synthétiques. Les anciens journaux décrivent le script déployé à l’époque, avec les paramètres de chaque flambée.
 
 | Étape | Observation et portée du test |
 | --- | --- |
@@ -39,7 +113,7 @@ Le [banc de simulation](../simulator/README.md) exécute 280 tests, dont 28 pour
 
 ### C33 — Départ brut et urgence par ΔT
 
-Les valeurs ci-dessous sont les réglages par défaut de [Primary.js](https://github.com/nephilim667/Stove-Regulation/blob/da2f3aa0e282fb3355f0913243092bbfd94b8556/src/Primary.js#L30). Le plafond logiciel de 95 °C borne la saisie de `CriticalWaterTemp`. Il ne déclenche aucune action distincte.
+Les valeurs ci-dessous sont les réglages par défaut de [Primary.js](https://github.com/nephilim667/Stove-Regulation/blob/e6d97a46eafe5cee5dde534b988212886ac27fc5/src/Primary.js#L30). Le plafond logiciel de 95 °C borne la saisie de `CriticalWaterTemp`. Il ne déclenche aucune action distincte.
 
 ```mermaid
 stateDiagram-v2
@@ -60,12 +134,13 @@ L’option B sépare les causes. `isEmergency` qualifie uniquement le delta sur 
 ```mermaid
 flowchart TD
     A["Régulation en marche"] --> B{"Urgence active ?"}
-    B -->|Oui| C["Effacer la progression"]
+    B -->|Oui| U["Annuler le palier et exposer −1"]
+    U --> K["Réévaluer au cycle suivant"]
     B -->|Non| D{"Observation admissible ?"}
     D -->|Oui| E["20 min de stagnation"]
     E --> F["Palier 1 à 4, 10 min chacun"]
     F --> G{"Reprise détectée ?"}
-    G -->|Oui| C
+    G -->|Oui| C["Effacer la progression"]
     G -->|Non| H{"Fin du palier 4 ?"}
     H -->|Non| F
     H -->|Oui| I{"Arrêt accepté ?"}
@@ -85,7 +160,7 @@ Avec le ballon de 700 L, la fermeture progressive vise à diminuer l’inertie h
 node --test --test-name-pattern='B5[.]4[.]' simulator/primary.test.cjs
 ```
 
-Les CSV du 16 au 21 décembre contiennent des valeurs publiées qui peuvent être filtrées et arrondies. Les injecter comme données brutes peut introduire un deuxième lissage. À partir d’une divergence de commande, le circuit observé suit la décision historique. Les comparaisons de seuils restent exploratoires. Le réglage expérimental à 4 °C n’a pas remplacé la valeur par défaut de 5,5 °C.
+Les CSV du 16 au 21 décembre contiennent des valeurs publiées qui peuvent être filtrées et arrondies. Les injecter comme données brutes peut introduire un deuxième lissage. À partir d’une divergence de commande, le circuit observé suit la décision historique. Les comparaisons de seuils restent exploratoires. Depuis B5.7.1, 4 °C est la valeur par défaut. Les essais de reprise historiques configurent explicitement 5,5 °C.
 
 ## Circuit hydraulique du 21 décembre 2026
 
@@ -132,12 +207,12 @@ flowchart TD
 
 ### Deux acquittements indépendants · A46
 
-Le [gestionnaire MQTT](https://github.com/nephilim667/Stove-Regulation/blob/da2f3aa0e282fb3355f0913243092bbfd94b8556/src/Primary.js#L1725) attend une seule commande par message sur `shelly/stove/control`. Après vérification humaine, la future carte HA transmettra `session` (chaîne issue de `manual_session`) et `revision` (entier de la famille concernée). Elle devra relire la télémétrie pour vérifier le résultat.
+Le [gestionnaire MQTT](https://github.com/nephilim667/Stove-Regulation/blob/e6d97a46eafe5cee5dde534b988212886ac27fc5/src/Primary.js#L1731) attend une seule commande par message sur `shelly/stove/control`. Après vérification humaine, la future carte HA transmettra `session` (chaîne issue de `manual_session`) et `revision` (entier de la famille concernée). Elle devra relire la télémétrie pour vérifier le résultat.
 
 | Commande | Mémoire et révision | Condition propre à la famille |
 | --- | --- | --- |
-| [ackPowerFault](https://github.com/nephilim667/Stove-Regulation/blob/da2f3aa0e282fb3355f0913243092bbfd94b8556/src/Primary.js#L832) | `power_fault_latched`, `power_fault_revision` | Aucun défaut électrique actif et diagnostic `OFF` ou `POWER_DETECTED`. |
-| [ackDeviceFault](https://github.com/nephilim667/Stove-Regulation/blob/da2f3aa0e282fb3355f0913243092bbfd94b8556/src/Primary.js#L764) | `device_fault_latched`, `device_fault_revision` | Aucune erreur Shelly active et champ `errors` absent ou tableau vide sur une lecture exploitable. Une valeur `null` ne suffit pas. |
+| [ackPowerFault](https://github.com/nephilim667/Stove-Regulation/blob/e6d97a46eafe5cee5dde534b988212886ac27fc5/src/Primary.js#L832) | `power_fault_latched`, `power_fault_revision` | Aucun défaut électrique actif et diagnostic `OFF` ou `POWER_DETECTED`. |
+| [ackDeviceFault](https://github.com/nephilim667/Stove-Regulation/blob/e6d97a46eafe5cee5dde534b988212886ac27fc5/src/Primary.js#L764) | `device_fault_latched`, `device_fault_revision` | Aucune erreur Shelly active et champ `errors` absent ou tableau vide sur une lecture exploitable. Une valeur `null` ne suffit pas. |
 
 ```mermaid
 flowchart TD
@@ -156,7 +231,7 @@ Le primaire garde le dernier code matériel principal dans `deviceFault`. Une er
 
 ### Lecture du cycle courant · C40
 
-Le test [getRelayReadStatus](https://github.com/nephilim667/Stove-Regulation/blob/da2f3aa0e282fb3355f0913243092bbfd94b8556/src/Primary.js#L1079) vérifie le cycle et la séquence de commande. Pour une commande 8 et une boucle 125, une lecture du cycle 124 associée à la commande 8 reste en `WAIT_READ`. Une sortie inconnue donne `UNKNOWN` lorsque les autres contrôles passent. Seul `CURRENT` permet de poursuivre.
+Le test [getRelayReadStatus](https://github.com/nephilim667/Stove-Regulation/blob/e6d97a46eafe5cee5dde534b988212886ac27fc5/src/Primary.js#L1081) vérifie le cycle et la séquence de commande. Pour une commande 8 et une boucle 125, une lecture du cycle 124 associée à la commande 8 reste en `WAIT_READ`. Une sortie inconnue donne `UNKNOWN` lorsque les autres contrôles passent. Seul `CURRENT` permet de poursuivre.
 
 Les [18 scénarios croisés](https://github.com/nephilim667/Stove-Regulation/blob/ea03eab7512b9441080cb084af450ca6406d0fe1/simulator/primary.test.cjs#L1413) couvrent notamment les deux ordres d’acquittement et les réponses tardives. Quatre échouaient en .22.2 (deux défauts électriques × lecture en cours ou en retard). L’acquittement électrique pouvait effacer la mémoire avant la réponse RPC. En .22.3, les deux demandes sont refusées. Après une lecture conforme, une nouvelle demande est nécessaire.
 
@@ -179,9 +254,9 @@ flowchart TD
 
 Une clé `retryUsed` absente est traitée comme une première utilisation. Une valeur illisible ou une écriture non confirmée invalide `retry_storage_valid` pour la session. Le redémarrage conserve la consommation si le stockage est intact et remet à zéro le délai de stabilité. Réarmer la tentative ne lève aucun défaut. Acquitter un défaut ne réarme pas la tentative.
 
-Les urgences superposées forment un seul épisode. [hasActiveEmergency](https://github.com/nephilim667/Stove-Regulation/blob/da2f3aa0e282fb3355f0913243092bbfd94b8556/src/Primary.js#L1127) couvre l’urgence manuelle, le défaut d’acquisition, le départ critique et l’urgence thermique calculée. Attendre la disparition de toutes les causes, une lecture courante, une transaction résolue sans erreur, une sortie cohérente avec la régulation et la puissance, sans défaut actif. Une lecture indisponible interrompt la validation.
+Les urgences superposées forment un seul épisode. [hasActiveEmergency](https://github.com/nephilim667/Stove-Regulation/blob/e6d97a46eafe5cee5dde534b988212886ac27fc5/src/Primary.js#L1127) couvre l’urgence manuelle, le défaut d’acquisition, le départ critique et l’urgence thermique calculée. Attendre la disparition de toutes les causes, une lecture courante, une transaction résolue sans erreur, une sortie cohérente avec la régulation et la puissance, sans défaut actif. Une lecture indisponible interrompt la validation.
 
-[observeEmergencyRetry](https://github.com/nephilim667/Stove-Regulation/blob/da2f3aa0e282fb3355f0913243092bbfd94b8556/src/Primary.js#L1178) ne commande aucune sortie. Le premier cycle cohérent fixe l’origine. Si le temps écoulé atteint une à deux périodes incluses (10 à 20 s par défaut), la simulation se réarme. Un dépassement de deux périodes ou un recul de l’horloge relance la mesure. Toute nouvelle urgence ou commande annule la temporisation. Une anomalie active empêche le réarmement. Un défaut mémorisé ou un défaut Shelly non acquitté interdit la tentative même après réarmement.
+[observeEmergencyRetry](https://github.com/nephilim667/Stove-Regulation/blob/e6d97a46eafe5cee5dde534b988212886ac27fc5/src/Primary.js#L1180) ne commande aucune sortie. Le premier cycle cohérent fixe l’origine. Si le temps écoulé atteint une à deux périodes incluses (10 à 20 s par défaut), la simulation se réarme. Un dépassement de deux périodes ou un recul de l’horloge relance la mesure. Toute nouvelle urgence ou commande annule la temporisation. Une anomalie active empêche le réarmement. Un défaut mémorisé ou un défaut Shelly non acquitté interdit la tentative même après réarmement.
 
 Une urgence manuelle, un départ critique brut ou une urgence par ΔT peuvent chacun rendre la tentative simulée éligible. Un défaut d’acquisition seul empêche le réarmement sans autoriser la tentative. En reprise critique à sortie inconnue, le banc observe une demande ON initiale par session. La simulation ne produit aucun appel Switch.Set supplémentaire.
 
@@ -241,12 +316,12 @@ Le [banc logiciel](../simulator/README.md) mesure les commandes émises. Il ne v
 
 ## Ordre de travail
 
-1. **Avant production** — vérifier la compatibilité des seuils avec le matériel, le contrat de palier avec la V3V et les presets MQTT. La réémission réelle reste désactivée. Le banc ne valide ni le débit ni la protection physique.
+1. **Avant production** — définir le compactage Python, vérifier l’équivalence et la CI, puis qualifier le module, le Watchdog et le retour arrière. Vérifier les commandes MQTT encore actives. La V3V actuelle ne traite pas `-1`. La réémission réelle reste désactivée. Le banc ne valide ni le débit ni la protection physique.
 2. **Dès la mise en production** — enregistrer les nouveaux CSV avant de refaire le dashboard. Dater chaque changement de configuration et conserver le schéma historique.
 3. **Campagnes terrain** — confronter démarrage, combustion lente, quatre paliers et reprise aux températures brutes. Vérifier la relation entre position V3V et mélange sur les périodes stabilisées.
-4. **Évolution V3V** — étudier des paliers proportionnels à l’ouverture initiale sans réouverture pendant la fermeture. Ne pas déduire une fraction de débit du seul pourcentage de position.
+4. **Évolution V3V** — traiter la demande d’ouverture à 100 % sur `-1`, puis étudier des paliers proportionnels à l’ouverture initiale sans réouverture pendant la fermeture. Ne pas déduire une fraction de débit du seul pourcentage de position.
 
-Le compactage Python et la génération de `dist/` restent séparés de la régulation. L’adaptation des réglages selon le bois brûlé fera l’objet d’un travail ultérieur.
+5. **Secondaire et harmonisation** — reprendre le secondaire après la V3V. Les profils de combustion par essence et conditionnement du bois restent en attente jusqu’à la fin de ces travaux.
 
 ## Chantier Home Assistant après mise en production
 
@@ -255,11 +330,11 @@ Avant la migration, supprimer `EmergencyWaterTemp` des lots envoyés sur `shelly
 | Pour les prochains CSV | Données à conserver |
 | --- | --- |
 | Contexte | Horodatage, compteur, version du script, SHA et changements de réglages. Conserver les lacunes et les valeurs nulles. |
-| Températures | `water_out_raw`, `water_in_raw`, `water_out`, `water_in`, `body_temp`, `body_slope`, `delta`, `delta_slope`, `thermal_window_ready`. |
+| Températures | `water_out_raw`, `water_in_raw`, `body_temp_raw`, `water_out`, `water_in`, `body_temp`, `body_slope`, `delta`, `delta_slope`, `thermal_window_ready`. |
 | Urgences | Retirer `emergency_temp` et `water_temp_threshold_exceeded` du nouveau schéma. Distinguer `critical_outlet_raw`, `critical_outlet_active`, `emergency_delta` et `emergency_active`. |
-| Décisions | `running`, `relay`, `relay_read_status`, `restart_candidate`, `extinction_step`, `extinction_interrupted_at_step`. |
+| Décisions | `running`, `relay`, `relay_read_status`, `restart_candidate`, `extinction_step`, `extinction_locked`, `extinction_interrupted_at_step`. |
 
-Le corps brut et l’état explicite du verrou restent à étudier. Les champs proposés `body_temp_raw` et `extinction_locked` ne sont pas publiés. Le candidat au rallumage ne suffit pas à déduire le verrou.
+Le contrat inclut `body_temp_raw` et `extinction_locked` depuis B5.6.2. Une température brute de 0 °C reste une mesure valide. Une absence de mesure reste `null`. Le verrou reste lisible en mode dégradé.
 
 - **Télémétrie** — recenser les champs du script déployé, documenter unités, valeurs absentes et états, puis les intégrer à HA.
 - **CSV** — adapter la génération aux nouveaux champs et conserver les horodatages et versions nécessaires à la comparaison des essais.

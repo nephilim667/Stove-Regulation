@@ -57,13 +57,16 @@ Chaque flèche va du script qui interroge vers le module interrogé.
 
 ```mermaid
 flowchart TD
-    V["V3V.js"] -->|État et palier number:200| P["Primary.js"]
+    V["V3V.js"] -->|État du relais et signal virtuel| P["Primary.js"]
     V -->|État de la sortie 0| S["Secondary.js"]
     P -->|Lecture du secondaire| S
     S -->|Lecture du primaire| P
 ```
 
 Home Assistant assure la supervision. L’intégration de la nouvelle télémétrie, les CSV, la refonte du dashboard et les cartes de maintenance avec acquittement humain suivront la mise en production du script. MQTT permet de consulter les diagnostics, de modifier les paramètres autorisés et de transmettre des commandes explicites. Le primaire expose aussi son palier d’extinction à la V3V via le composant virtuel Shelly `number:200`.
+
+> [!IMPORTANT]
+> Dans la version candidate, `number:200` vaut **−1 tant qu’une urgence du primaire est active**. La V3V actuelle ne traite pas cette valeur. L’ouverture à 100 % est une exigence de la future V3V, à vérifier avant de compter sur cette fonction.
 
 ## Comment le primaire prend une décision
 
@@ -85,11 +88,11 @@ Le retard du filtrage a une conséquence concrète. Avec 17 mesures à 60 °C et
 Depuis B5.4.6.2, le primaire déclenche le mode critique dès **90 °C sur le départ brut** par défaut. Une fois actif, il le maintient à 85 °C et le libère sous 85 °C, sans demander d’arrêt à cette seule condition. La valeur de 95 °C borne le réglage MQTT. L’ancien seuil de 75 °C sur la moyenne a disparu. Le calcul de l’urgence par ΔT reste indépendant.
 
 > [!IMPORTANT]
-> Pour migrer les presets MQTT, retirer `EmergencyWaterTemp`. Le primaire refuse tout le lot si cette clé est présente. Le [suivi du primaire](./Documentations/Suivi_Primary.md) précise les champs à conserver pour les prochains CSV.
+> Avant la migration HA, écarter les cinq anciennes clés et le réglage de boucle des commandes dynamiques. Une seule clé refusée invalide le lot entier. Le [suivi du primaire](./Documentations/Suivi_Primary.md) précise les champs à conserver pour les prochains CSV.
 
 ### Extinction et reprise
 
-Le moteur d’extinction propose l’arrêt automatique en fonctionnement nominal. Une reprise thermique peut interrompre l’observation ou l’un des quatre paliers. Si l’immunité de démarrage empêche l’arrêt à la fin du dernier palier, la progression est conservée. Le moteur réévalue ensuite les conditions. Une demande d’arrêt acceptée active le verrou d’extinction.
+Depuis B5.7.1, le seuil de stagnation par défaut est de **4 °C**. Le moteur d’extinction propose l’arrêt automatique en fonctionnement nominal. Une reprise thermique peut interrompre l’observation ou l’un des quatre paliers. Si l’immunité de démarrage empêche l’arrêt à la fin du dernier palier, la progression est conservée. Le moteur réévalue ensuite les conditions. Une demande d’arrêt acceptée active le verrou d’extinction.
 
 La fermeture progressive de la V3V vise à réduire l’inertie liée au ballon de 700 L. Le banc vérifie l’effet d’une reprise de pente imposée à chacun des quatre paliers. La réponse hydraulique à la fermeture reste à mesurer.
 
@@ -101,19 +104,23 @@ Le script suit trois informations séparément sur le primaire équipé d’un S
 - `relayObserved` décrit l’état de sortie rapporté par le Shelly.
 - `powerDiagnostic` qualifie la puissance électrique absorbée par le circulateur Wilo.
 
-Un relais fermé à 0 W peut signaler un problème de démarrage. Une consommation mesurée ne garantit pas le débit hydraulique. L’installation ne possède pas de débitmètre.
+Depuis B5.7.3.1, la détection exige **plus de 5 W**. Une incohérence électrique qualifiée pendant 20 s devient un défaut actif et mémorisé. Un relais fermé à 0 W peut signaler un problème de démarrage. Une consommation mesurée ne garantit pas le débit hydraulique. L’installation ne possède pas de débitmètre.
 
 ## Validation et limites actuelles
 
 Le développement s’appuie sur des relevés CSV, des journaux MQTT et un banc logiciel qui simule les mesures, le temps et les appels Shelly. Les observations dans le foyer servent à interpréter les traces. Par exemple, une remontée temporaire de la température du corps peut suivre un regroupement de braises sans annoncer une nouvelle flambée.
 
-### Banc de simulation et revue B5.4.6.3
+### Banc de simulation et revue B5.7.4.3
 
 Le [simulateur Node.js](./simulator/) exécute le primaire du dépôt avec des sondes, des messages MQTT et des réponses RPC simulés. Depuis la racine, lancer `node --test simulator/primary.test.cjs` pour les tests et `node simulator/observations.cjs` pour les cas ouverts.
 
 Le primaire conserve les défauts connus lors d’une perte de lecture. Dès 30 s d’attente d’un acquittement RPC, la télémétrie permet de suivre la sortie du relais et la continuité des observations. La commande reste en attente sans réémission automatique. La tentative simulée et les deux mémoires de défaut survivent à la relance du script et au redémarrage du module lorsque le stockage est intact. Un acquittement en cours d’acquisition est refusé.
 
-Le [suivi de travail du primaire](./Documentations/Suivi_Primary.md) présente les résultats des [280 tests](https://github.com/nephilim667/Stove-Regulation/actions/runs/51134144029), les diagrammes de gestion des défauts et de réarmement, et la feuille de route Home Assistant.
+Le [suivi de travail du primaire](./Documentations/Suivi_Primary.md) présente les résultats des [316 tests](https://github.com/nephilim667/Stove-Regulation/actions/runs/51609786619), les diagrammes de gestion des défauts et de réarmement, et la feuille de route Home Assistant.
+
+### Prochaine étape • B5.8.2
+
+Définir les règles de compactage du primaire. Le candidat de 77 943 octets passe à 49 041 octets lors d’un essai en mémoire. Les 316 tests passent aussi après transformation sous Node.js. Le chargement sur Shelly, la consommation mémoire en fonctionnement et la coordination avec le Watchdog restent à qualifier. Le script historique est toujours en production.
 
 ### Historique de la revue .8
 
@@ -165,17 +172,23 @@ Chaque commit de développement porte le numéro de l’itération. La revue com
 | B5.4.6.1 | [cafc4fb](https://github.com/nephilim667/Stove-Regulation/commit/cafc4fb943326befb810c4622877d0ea5df4b6a9) | Le départ critique seul peut rendre la tentative simulée éligible. |
 | B5.4.6.2 | [da2f3aa](https://github.com/nephilim667/Stove-Regulation/commit/da2f3aa0e282fb3355f0913243092bbfd94b8556) | Retrait du seuil lissé à 75 °C. Départ critique brut à 90 °C par défaut. |
 | B5.4.6.3 | [f9dac0d](https://github.com/nephilim667/Stove-Regulation/commit/f9dac0d165367f65e1697fceecfb87ebcdabf982) | Hystérésis, configuration MQTT et reprise pendant chacun des quatre paliers. |
+| B5.5.1 | [69ada80](https://github.com/nephilim667/Stove-Regulation/commit/69ada804ba0da218ae7162449ced267709bc935f) | Arrêt MQTT accepté, remise à zéro du palier et verrouillage. |
+| B5.6.2 | [7f0ff26](https://github.com/nephilim667/Stove-Regulation/commit/7f0ff2698f2b97e47a5bad39779a5172678e27bd) | Contrat de 65 champs avec `body_temp_raw` et `extinction_locked`. |
+| B5.7.1 | [af372aa](https://github.com/nephilim667/Stove-Regulation/commit/af372aa9b933a9bcafeebb3b9f071d41a0758622) | Seuil de stagnation par défaut de 4 °C. |
+| B5.7.3.1 | [915996a](https://github.com/nephilim667/Stove-Regulation/commit/915996a47a4d9c9a5472a680d8b91d930aa616f6) | Détection de puissance au-dessus de 5 W et confirmation sur 20 s. |
+| B5.7.4.2 | [e6d97a4](https://github.com/nephilim667/Stove-Regulation/commit/e6d97a46eafe5cee5dde534b988212886ac27fc5) | Publication de `-1` dans `number:200` pendant toute urgence active. |
+| B5.7.4.3 | [37eac47](https://github.com/nephilim667/Stove-Regulation/commit/37eac4787c186d4ab192356b87f03a2ecfacda2b) | Dix tests du signal d’urgence, des superpositions et du retour au palier courant. |
 
 Pour reproduire la revue de l’itération .8, utiliser [Primary v2.1.3.js à cette révision](https://github.com/nephilim667/Stove-Regulation/blob/4f0b7520093a61ae7031c3f4d96606b0e2a7e466/Primary%20v2.1.3.js). Son empreinte SHA-256 est `c0fb29e59d3810f7a3db83d3b38ba923fc5004fefabb880fdf556f1d256991e9`.
 
 ## Documentation
 
-### Édition 0.1.18 du 22 décembre 2026
+### Édition 0.1.19 du 24 décembre 2026
 
-- [Architecture et flux de décision](./Documentations/Primary_Architecture_et_flux_v0.1.18_FR.pdf) — 135 pages. Les fiches A47 à A49 couvrent les urgences, les quatre paliers et la migration MQTT. Le schéma hydraulique et les positions de la vanne restent en R6 et R7.
-- [Cahier mathématique](./Documentations/Primary_Cahier_mathematique_v0.1.18_FR.pdf) — 59 pages. Les fiches C41 à C43 traitent l’hystérésis, le décompte des cycles et le gain au rallumage.
+- [Architecture et flux de décision](./Documentations/Primary_Architecture_et_flux_v0.1.19_FR.pdf) — 138 pages. Les fiches A50 à A52 détaillent le signal d’urgence, les commandes MQTT et la qualification sur Shelly. Le circuit et la V3V restent en R6 et R7.
+- [Cahier mathématique](./Documentations/Primary_Cahier_mathematique_v0.1.19_FR.pdf) — 62 pages. Les fiches C44 à C46 expliquent le calcul du signal, la calibration électrique et la mémoire JavaScript.
 
-Dans chaque PDF, les pages R1 à R11 présentent la référence B5.4.6.3. Les fiches historiques gardent leur numérotation. Pour la décision C33 sur les 75 °C, lire A47 et C41. Le [suivi de travail](./Documentations/Suivi_Primary.md) regroupe les diagrammes et le programme des validations terrain.
+Dans chaque PDF, les pages R1 à R14 présentent la référence B5.7.4.3. Les fiches historiques gardent leur numérotation. Pour la décision C33 sur les 75 °C, lire A47 et C41. Le [suivi de travail](./Documentations/Suivi_Primary.md) regroupe les diagrammes et le programme des validations terrain.
 
 Les [archives documentaires](./Archives/README.md) regroupent les éditions précédentes par version, avec le contenu de chaque ZIP et son empreinte SHA-256.
 
