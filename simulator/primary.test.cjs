@@ -1994,3 +1994,83 @@ for (const [label, on, powers, diagnostics] of [
         });
     });
 }
+
+// B5.7.4.3 — Le signal d’urgence est réservé au composant virtuel.
+function checkExposedStep(b, expected) {
+    assert.equal(b.stepComponent.writes.at(-1), expected);
+    assert.equal(b.inspect('extinctionStep'), 0);
+}
+
+for (const stage of [1, 2, 3, 4]) {
+    test('B5.7.4.3 — Urgence MQTT au palier ' + stage + ' puis libération immédiate', () => {
+        const b = extinctionInProgress(stage);
+        b.send({ isEmergency: true });
+        checkExposedStep(b, -1);
+        b.send({ isEmergency: false });
+        checkExposedStep(b, 0);
+    });
+}
+
+test('B5.7.4.3 — La fin de l’urgence manuelle respecte l’hystérésis critique', () => {
+    const b = createBench();
+    b.step(steadyWater);
+    b.send({ isEmergency: true });
+    const start = b.stepComponent.writes.length;
+    b.step({ ...steadyWater, out: 90, inlet: 88 });
+    b.send({ isEmergency: false });
+    checkExposedStep(b, -1);
+    b.step({ ...steadyWater, out: 85, inlet: 83 });
+    checkExposedStep(b, -1);
+    assert.ok(b.stepComponent.writes.slice(start).every(value => value === -1));
+    b.step({ ...steadyWater, out: 84.9, inlet: 83 });
+    checkExposedStep(b, 0);
+});
+
+for (const [cause, sample] of [['RPC', { rpcError: 1 }], ['sonde', { ...steadyWater, body: null }]]) {
+    test('B5.7.4.3 — Défaut ' + cause + ' maintenu jusqu’à la 18e lecture valide', () => {
+        const b = createBench();
+        b.step(steadyWater);
+        checkExposedStep(b, 0);
+        b.step(sample);
+        checkExposedStep(b, -1);
+        for (let i = 1; i <= 18; i++) {
+            const p = b.step(steadyWater);
+            assert.equal(p.emergency_active, i < 18 ? 1 : 0);
+            assert.equal(p.extinction_step, 0);
+            checkExposedStep(b, i < 18 ? -1 : 0);
+        }
+    });
+}
+
+test('B5.7.4.3 — Urgence par delta qualifiée puis retour à zéro', () => {
+    const b = createBench();
+    for (let i = 0; i < 18; i++) {
+        const p = b.step({ on: true, out: 74, inlet: 60, body: 45 + i * 0.1 });
+        assert.equal(p.emergency_delta, i === 17 ? 1 : 0);
+        checkExposedStep(b, i === 17 ? -1 : 0);
+    }
+    for (let i = 0; i < 18; i++) b.step(steadyWater);
+    checkExposedStep(b, 0);
+});
+
+test('B5.7.4.3 — Composant absent au départ critique puis disponible pendant l’urgence', () => {
+    const b = createBench();
+    b.step(steadyWater);
+    b.stepComponent.available = false;
+    b.step({ ...steadyWater, out: 90 });
+    assert.equal(b.stepComponent.writes.at(-1), 0);
+    b.stepComponent.available = true;
+    b.step({ ...steadyWater, out: 88 });
+    checkExposedStep(b, -1);
+});
+
+test('B5.7.4.3 — Un défaut électrique seul, actif ou mémorisé, ne demande pas -1', () => {
+    const b = createBench();
+    for (let i = 0; i < 6; i++) {
+        const p = b.step({ ...steadyWater, power: i < 3 ? 0 : 45.1 });
+        if (i === 2) assert.equal(p.power_fault_active, 'NO_POWER');
+        if (i === 5) assert.equal(p.power_fault_active, null);
+        if (i >= 2) assert.equal(p.power_fault_latched, 'NO_POWER');
+        checkExposedStep(b, 0);
+    }
+});

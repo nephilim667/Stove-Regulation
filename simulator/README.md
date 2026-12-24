@@ -147,6 +147,12 @@ Le seuil par défaut est de 5 W. Les six essais à 4,9, 5 et 5,1 W couvrent les 
 
 Deux scénarios reprennent des valeurs de l’historique HA de décembre 2026 à la cadence simulée de 10 s. Le 18, la puissance passe de 2,8 à 45 W au démarrage. Le 23, une lecture isolée à 45,3 W s’intercale entre deux zéros après arrêt. Le banc vérifie que ces anomalies isolées ne sont pas mémorisées. Les horaires HA ne permettent pas de connaître les valeurs RPC entre deux publications. La puissance mesurée ne confirme pas le débit hydraulique.
 
+## B5.7.4.3 — Signal d’urgence du primaire sur `number:200`
+
+Le composant expose `-1` tant qu’au moins une urgence est active. Le palier interne et le champ MQTT `extinction_step` restent à zéro pendant l’urgence. Le champ `emergency_active` indique la demande prioritaire.
+
+Le banc vérifie l’interruption de chacun des quatre paliers par MQTT, la libération immédiate et le maintien du signal si le départ reste critique. Il couvre aussi l’urgence par delta, la reconstruction des 18 mesures après défaut RPC ou sonde, la disponibilité tardive du composant et le cas d’un défaut électrique seul. Les assertions portent sur les écritures du primaire. La lecture par la V3V et l’ouverture physique restent à qualifier séparément.
+
 ## Limites
 
 Seul le primaire est exécuté. Le secondaire, les timers différés, le réseau, les sorties physiques et les écritures interrompues par une coupure ne sont pas simulés. La copie du stockage suppose les écritures terminées. Le banc ne reproduit ni les limites de mémoire du Shelly ni la dynamique hydraulique. Exécuter uniquement du code de confiance.
