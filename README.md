@@ -88,7 +88,7 @@ Le retard du filtrage a une conséquence concrète. Avec 17 mesures à 60 °C et
 Depuis B5.4.6.2, le primaire déclenche le mode critique dès **90 °C sur le départ brut** par défaut. Une fois actif, il le maintient à 85 °C et le libère sous 85 °C, sans demander d’arrêt à cette seule condition. La valeur de 95 °C borne le réglage MQTT. L’ancien seuil de 75 °C sur la moyenne a disparu. Le calcul de l’urgence par ΔT reste indépendant.
 
 > [!IMPORTANT]
-> Avant la migration HA, écarter les cinq anciennes clés et le réglage de boucle des commandes dynamiques. Une seule clé refusée invalide le lot entier. Le [suivi du primaire](./Documentations/Suivi_Primary.md) précise les champs à conserver pour les prochains CSV.
+> Avant la migration HA, écarter les cinq anciennes clés et le réglage de boucle des commandes dynamiques. Une seule clé refusée invalide le lot entier. Le [suivi du primaire](./Documentations/Primary/Suivi_Primary.md) précise les champs à conserver pour les prochains CSV.
 
 ### Extinction et reprise
 
@@ -116,11 +116,11 @@ Le [simulateur Node.js](./simulator/) exécute le primaire du dépôt avec des s
 
 Le primaire conserve les défauts connus lors d’une perte de lecture. Dès 30 s d’attente d’un acquittement RPC, la télémétrie permet de suivre la sortie du relais et la continuité des observations. La commande reste en attente sans réémission automatique. La tentative simulée et les deux mémoires de défaut survivent à la relance du script et au redémarrage du module lorsque le stockage est intact. Un acquittement en cours d’acquisition est refusé.
 
-Le [suivi de travail du primaire](./Documentations/Suivi_Primary.md) présente les résultats des [316 tests](https://github.com/nephilim667/Stove-Regulation/actions/runs/51609786619), les diagrammes de gestion des défauts et de réarmement, et la feuille de route Home Assistant.
+Le [suivi de travail du primaire](./Documentations/Primary/Suivi_Primary.md) présente les résultats des [316 tests](https://github.com/nephilim667/Stove-Regulation/actions/runs/51609786619), les diagrammes de gestion des défauts et de réarmement, et la feuille de route Home Assistant.
 
-### Prochaine étape • B5.8.2
+### Prochaine étape • B5.8.3.1
 
-Définir les règles de compactage du primaire. Le candidat de 77 943 octets passe à 49 041 octets lors d’un essai en mémoire. Les 316 tests passent aussi après transformation sous Node.js. Le chargement sur Shelly, la consommation mémoire en fonctionnement et la coordination avec le Watchdog restent à qualifier. Le script historique est toujours en production.
+Commencer le compacteur par la lecture et la mesure de la source. Sur [e61737e](https://github.com/nephilim667/Stove-Regulation/commit/e61737ea9389400c5a32aa010122f47b3aa84b30), les essais en mémoire donnent 77 944 octets en entrée, 49 042 en L1 et 45 639 en L1 + L2. Les 316 tests passent sur chaque variante sous Node.js. Le chargement sur Shelly, la consommation mémoire et la coordination avec le Watchdog restent à qualifier. Le script historique est toujours en production.
 
 ### Historique de la revue .8
 
@@ -183,12 +183,19 @@ Pour reproduire la revue de l’itération .8, utiliser [Primary v2.1.3.js à ce
 
 ## Documentation
 
-### Édition 0.1.19 du 24 décembre 2026
+[Index des documents](./Documentations/README.md) · [Archives par domaine](./Archives/README.md)
 
-- [Architecture et flux de décision](./Documentations/Primary_Architecture_et_flux_v0.1.19_FR.pdf) — 138 pages. Les fiches A50 à A52 détaillent le signal d’urgence, les commandes MQTT et la qualification sur Shelly. Le circuit et la V3V restent en R6 et R7.
-- [Cahier mathématique](./Documentations/Primary_Cahier_mathematique_v0.1.19_FR.pdf) — 62 pages. Les fiches C44 à C46 expliquent le calcul du signal, la calibration électrique et la mémoire JavaScript.
+| Domaine | Guide 0.1.0 | Suivi |
+| --- | --- | --- |
+| Banc de simulation | [Architecture et flux](./Documentations/Simulator/Simulator_Architecture_et_flux_v0.1.0_FR.pdf) | [Scénarios et limites](./Documentations/Simulator/Suivi_Simulator.md) |
+| Compacteur | [Architecture et flux](./Documentations/Compactor/Compactor_Architecture_et_flux_v0.1.0_FR.pdf) | [Conception et mesures](./Documentations/Compactor/Suivi_Compactor.md) |
 
-Dans chaque PDF, les pages R1 à R14 présentent la référence B5.7.4.3. Les fiches historiques gardent leur numérotation. Pour la décision C33 sur les 75 °C, lire A47 et C41. Le [suivi de travail](./Documentations/Suivi_Primary.md) regroupe les diagrammes et le programme des validations terrain.
+### Primaire • Édition 0.1.19 du 24 décembre 2026
+
+- [Architecture et flux de décision](./Documentations/Primary/Primary_Architecture_et_flux_v0.1.19_FR.pdf) — 138 pages. Les fiches A50 à A52 détaillent le signal d’urgence, les commandes MQTT et la qualification sur Shelly. Le circuit et la V3V restent en R6 et R7.
+- [Cahier mathématique](./Documentations/Primary/Primary_Cahier_mathematique_v0.1.19_FR.pdf) — 62 pages. Les fiches C44 à C46 expliquent le calcul du signal, la calibration électrique et la mémoire JavaScript.
+
+Dans chaque PDF, les pages R1 à R14 présentent la référence B5.7.4.3. Les fiches historiques gardent leur numérotation. Pour la décision C33 sur les 75 °C, lire A47 et C41. Le [suivi de travail](./Documentations/Primary/Suivi_Primary.md) regroupe les diagrammes et le programme des validations terrain.
 
 Les [archives documentaires](./Archives/README.md) regroupent les éditions précédentes par version, avec le contenu de chaque ZIP et son empreinte SHA-256.
 

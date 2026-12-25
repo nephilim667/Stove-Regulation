@@ -1,5 +1,7 @@
 # Banc de simulation du primaire
 
+[Guide du banc](../Documentations/Simulator/Simulator_Architecture_et_flux_v0.1.0_FR.pdf) · [Suivi des essais](../Documentations/Simulator/Suivi_Simulator.md)
+
 Le banc exécute [src/Primary.js](../src/Primary.js) directement depuis le dépôt dans un contexte Node.js neuf par scénario. Le fichier testé reste intact. Utiliser Node.js 24 et lancer depuis la racine du dépôt, sans installation de paquets.
 
 ```sh
@@ -157,4 +159,4 @@ Le banc vérifie l’interruption de chacun des quatre paliers par MQTT, la lib�
 
 Seul le primaire est exécuté. Le secondaire, les timers différés, le réseau, les sorties physiques et les écritures interrompues par une coupure ne sont pas simulés. La copie du stockage suppose les écritures terminées. Le banc ne reproduit ni les limites de mémoire du Shelly ni la dynamique hydraulique. Exécuter uniquement du code de confiance.
 
-Depuis la .18, le dépassement de 30 secondes est publié à la prochaine télémétrie. Il ne clôt pas la transaction et ne déclenche aucune réémission. En l’absence de nouvelle publication, aucun événement autonome ne signale le franchissement du seuil. Le [suivi du primaire](../Documentations/Suivi_Primary.md) détaille la continuité des lectures et fournit un essai reproductible du départ critique à faible ΔT.
+Depuis la .18, le dépassement de 30 secondes est publié à la prochaine télémétrie. Il ne clôt pas la transaction et ne déclenche aucune réémission. En l’absence de nouvelle publication, aucun événement autonome ne signale le franchissement du seuil. Le [suivi du primaire](../Documentations/Primary/Suivi_Primary.md) détaille la continuité des lectures et fournit un essai reproductible du départ critique à faible ΔT.

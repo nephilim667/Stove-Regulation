@@ -1,5 +1,9 @@
 # Suivi de travail du primaire
 
+## 25 décembre 2026 · B5.8.2
+
+L’édition primaire 0.1.19 conserve ses mesures du 24 décembre. Après le correctif de `lockMsg` dans [e61737e](https://github.com/nephilim667/Stove-Regulation/commit/e61737ea9389400c5a32aa010122f47b3aa84b30), la source gagne un octet. Voir les [mesures actualisées](../Compactor/Suivi_Compactor.md) et le [protocole du banc](../Simulator/Suivi_Simulator.md). La prochaine itération B5.8.3.1 concerne la lecture du fichier source.
+
 ## Point de reprise du 24 décembre 2026
 
 Référence de simulation [B5.7.4.2](https://github.com/nephilim667/Stove-Regulation/blob/e6d97a46eafe5cee5dde534b988212886ac27fc5/src/Primary.js) · [Banc B5.7.4.3](https://github.com/nephilim667/Stove-Regulation/commit/37eac4787c186d4ab192356b87f03a2ecfacda2b) · [316 tests réussis dans GitHub Actions](https://github.com/nephilim667/Stove-Regulation/actions/runs/51609786619). La reprise reste simulée. La mise en production et la nouvelle interface de maintenance sont à venir.
@@ -29,7 +33,7 @@ Référence de simulation [B5.7.4.2](https://github.com/nephilim667/Stove-Regula
 | [B5.7.4.2](https://github.com/nephilim667/Stove-Regulation/commit/e6d97a46eafe5cee5dde534b988212886ac27fc5) | Publication de `-1` dans `number:200` pendant toute urgence active. |
 | [B5.7.4.3](https://github.com/nephilim667/Stove-Regulation/commit/37eac4787c186d4ab192356b87f03a2ecfacda2b) | Dix tests du signal d’urgence, des superpositions et du retour au palier courant. |
 
-**Publication d’une nouvelle édition** — conserver dans `Documentations/` les deux PDF courants, ce suivi et les illustrations utilisées dans `figures/`. Regrouper les documents remplacés dans un ZIP par édition, vérifier son contenu avant retrait des anciennes copies et actualiser l’[index des archives](../Archives/README.md) ainsi que les liens du README.
+**Publication d’une nouvelle édition** — Les deux PDF courants et ce suivi restent dans `Documentations/Primary/`. Les figures communes restent dans `Documentations/figures/`. Vérifier le ZIP des documents remplacés dans `Archives/Primary/` avant de retirer les anciennes copies. Actualiser les [archives](../../Archives/README.md), l’[index](../README.md) et le [README](../../README.md).
 
 ## B5.7.4 — Signal d’urgence et palier interne
 
@@ -56,7 +60,7 @@ La [V3V actuelle](https://github.com/nephilim667/Stove-Regulation/blob/37eac4787
 ## B5.5 à B5.7 — Commandes, mesures et réglages
 
 - **Arrêt manuel.** Un arrêt MQTT accepté en marche pose le verrou, annule la progression et synchronise zéro avant l’acquittement RPC. Une urgence active empêche cet arrêt. La reprise ne restaure aucun palier.
-- **Télémétrie.** Le [contrat des 65 propriétés](../simulator/primary.test.cjs#L1887) est testé pour `OK`, `TEMP_INVALID` et `RPC_ERROR`. Dans le CSV, conserver séparément `emergency_active`, `extinction_step` et `extinction_locked`. Aucune colonne supplémentaire ne doit être supposée pour la position réelle de la vanne.
+- **Télémétrie.** Le [contrat des 65 propriétés](../../simulator/primary.test.cjs#L1887) est testé pour `OK`, `TEMP_INVALID` et `RPC_ERROR`. Dans le CSV, conserver séparément `emergency_active`, `extinction_step` et `extinction_locked`. Aucune colonne supplémentaire ne doit être supposée pour la position réelle de la vanne.
 - **Stagnation.** La valeur de démarrage de `StabilityMinDelta` est 4 °C. Une modification dynamique seule ne persiste pas au redémarrage. Le profil de 4,9 °C sur une heure laisse le compteur à zéro avec ce réglage.
 - **Migration HA.** Sur les 27 commandes numériques du YAML du 13 décembre, les 754 valeurs individuelles essayées sur 21 clés sont acceptées. Retirer `SmoothingMinutes`, `StdDeactivationDelta`, `EmergencyWaterTemp`, `MinWaterTemp` et `HeatPumpProtectionDiff`. Afficher `SmoothingSeconds` et `CheckIntervalMs` en lecture seule. La nouvelle logique critique porte sur le départ brut. Ne pas recopier 75 °C dans `CriticalWaterTemp`.
 
@@ -97,11 +101,11 @@ Le Shelly 1PM Gen4 sous firmware 2.2.2 expose les températures 100 (retour), 10
 | Mémoire JavaScript partagée | 25 200 octets au total dont 19 208 libres à la lecture. Les pics ne sont pas nécessairement simultanés. |
 | Candidat e6d97a4 | 77 943 octets UTF-8. Essai en mémoire à 49 041 octets, soit 37,1 % de réduction. |
 
-**B5.8.2 est la prochaine étape.** Définir les règles de compactage, puis préparer l’outil Python, le contrôle d’équivalence et l’intégration continue. L’essai Node.js conserve les identifiants, retire les commentaires et réduit les espaces entre les éléments lexicaux. L’arbre syntaxique hors positions est identique et les 316 tests passent. Aucun fichier de production n’est livré par cet essai. La capacité de chargement, les pics mémoire et le fonctionnement du candidat sur Shelly restent à qualifier.
+**Programme B5.8.2 au 24 décembre.** Définir les règles de compactage, puis préparer l’outil Python, le contrôle d’équivalence et l’intégration continue. L’essai Node.js conserve les identifiants, retire les commentaires et réduit les espaces entre les éléments lexicaux. L’arbre syntaxique hors positions est identique et les 316 tests passent. Aucun fichier de production n’est livré par cet essai. La capacité de chargement, les pics mémoire et le fonctionnement du candidat sur Shelly restent à qualifier.
 
 ## B5.4 — Bilan de la campagne thermique
 
-Le [banc de simulation](../simulator/README.md) exécute 316 tests, dont 28 pour B5.4. Les essais reproductibles utilisent des profils synthétiques. Les anciens journaux décrivent le script déployé à l’époque, avec les paramètres de chaque flambée.
+Le [banc de simulation](../../simulator/README.md) exécute 316 tests, dont 28 pour B5.4. Les essais reproductibles utilisent des profils synthétiques. Les anciens journaux décrivent le script déployé à l’époque, avec les paramètres de chaque flambée.
 
 | Étape | Observation et portée du test |
 | --- | --- |
@@ -164,13 +168,13 @@ Les CSV du 16 au 21 décembre contiennent des valeurs publiées qui peuvent êtr
 
 ## Circuit hydraulique du 21 décembre 2026
 
-Le [schéma simplifié](./figures/Circuit_hydraulique_FR.png) reprend le croquis de l’installation. Sur le primaire, le départ vers le ballon comporte une dérivation chaude vers la V3V. Le retour du ballon arrive à la seconde entrée. La sortie mélangée rejoint le poêle. Sur le secondaire, les radiateurs sont raccordés au ballon par un départ et un retour distincts.
+Le [schéma simplifié](../figures/Circuit_hydraulique_FR.png) reprend le croquis de l’installation. Sur le primaire, le départ vers le ballon comporte une dérivation chaude vers la V3V. Le retour du ballon arrive à la seconde entrée. La sortie mélangée rejoint le poêle. Sur le secondaire, les radiateurs sont raccordés au ballon par un départ et un retour distincts.
 
 Les fiches A44 et C38 (page R6 de chaque PDF) décrivent respectivement les raccordements et le bilan de mélange. Le modèle thermique ne permet pas de déduire le débit à partir de la seule position de vanne. Le schéma des échanges RPC du README reste séparé du circuit d’eau.
 
 ### Convention de position de la V3V
 
-Les [trois vues de la vanne](./figures/V3V_positions_FR.png) complètent le schéma général. À 0 %, la V3V ferme le retour ballon et permet la recirculation. Entre les deux butées, les deux voies alimentent le retour du poêle. À 100 %, elle ferme la dérivation chaude et admet le retour du ballon. Ces positions décrivent le montage fourni, sans présumer du débit effectif.
+Les [trois vues de la vanne](../figures/V3V_positions_FR.png) complètent le schéma général. À 0 %, la V3V ferme le retour ballon et permet la recirculation. Entre les deux butées, les deux voies alimentent le retour du poêle. À 100 %, elle ferme la dérivation chaude et admet le retour du ballon. Ces positions décrivent le montage fourni, sans présumer du débit effectif.
 
 Les fiches A45 et C39 (R7) distinguent la position demandée, la position rapportée et la fraction du débit issue du ballon. Pour les relevés HA, conserver cette distinction entre l’indice dans `CONFIG.Steps`, la consigne en pourcentage et `cover.current_pos`.
 
@@ -312,7 +316,7 @@ for (let cycle = 1; cycle <= 18; cycle++) {
 NODE
 ```
 
-Le [banc logiciel](../simulator/README.md) mesure les commandes émises. Il ne valide ni le débit hydraulique ni les protections de l’installation.
+Le [banc logiciel](../../simulator/README.md) mesure les commandes émises. Il ne valide ni le débit hydraulique ni les protections de l’installation.
 
 ## Ordre de travail
 
