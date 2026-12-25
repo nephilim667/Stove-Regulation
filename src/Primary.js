@@ -1592,7 +1592,7 @@ function mainLoop() {
             else if (delta >= dynamicActivationThreshold) {
                 let deltaStartRequested = isEmergency || (!isExtinguished && !isCooling && slopeAllowsDelta && hasThermalGain);
                 if (!deltaStartRequested) {
-                    let lockMsg = "Verrou d'extinction actif, "
+                    let lockMsg = "Verrou d'extinction actif, ";
                     if(isExtinguished)        lockMsg += "Poele éteint";
                     else if(!hasThermalGain)  lockMsg += "Pas de gain thermique réel (Pierre:" + avgBody.toFixed(1) + "°)";
                     else if(isCooling)        lockMsg += "Pierre en refroidissement";
