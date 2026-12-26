@@ -1,0 +1,8 @@
+{
+  "name": "stove-compactor",
+  "private": true,
+  "type": "commonjs",
+  "dependencies": {
+    "acorn": "8.19.2"
+  }
+}
