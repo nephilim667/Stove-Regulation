@@ -8,6 +8,7 @@ Chaque domaine conserve ses propres numéros d’édition. Les dossiers Simulato
 
 | Édition | Date | Contenu |
 | --- | --- | --- |
+| [0.1.19](./Primary/Primary_Archives_2026-12-26_v0.1.19.zip) | 26 décembre 2026 | Édition avant correction du volume dans A48. Le ballon contient 500 L, les 700 L concernent toute l’installation. |
 | [0.1.18](./Primary/Primary_Archives_2026-12-24_v0.1.18.zip) | 24 décembre 2026 | Architecture et flux, cahier mathématique de référence B5.4.6.3, seuil critique et quatre paliers |
 | [0.1.17](./Primary/Primary_Archives_2026-12-22_v0.1.17.zip) | 22 décembre 2026 | Architecture et flux, cahier mathématique, édition .22.3 avec acquittement des deux familles de défauts |
 | [0.1.16](./Primary/Primary_Archives_2026-12-21_v0.1.16.zip) | 21 décembre 2026 | Architecture et flux, cahier mathématique avec les trois positions de la V3V |
@@ -20,6 +21,7 @@ Chaque domaine conserve ses propres numéros d’édition. Les dossiers Simulato
 Les empreintes SHA-256 portent sur les fichiers ZIP avant extraction.
 
 ```text
+5ec062686416828e6ce6d824bde89d077fb62bf39120e4ee236ab2c7946b9fdd  Primary/Primary_Archives_2026-12-26_v0.1.19.zip
 30dacbd77687c3a37566f7e35ee2cc64789b6e0c4352d3a97c5b41ca948ff0f6  Primary/Primary_Archives_2026-12-24_v0.1.18.zip
 df35bed0b26c636a81a1bfa08d64fec65b695c9c96a805466a988c58669ebdb1  Primary/Primary_Archives_2026-12-22_v0.1.17.zip
 c38ab732167315318742a3fe58d4b4941bac4a3b8e69a228bc5e3a6ed2ab3d7e  Primary/Primary_Archives_2026-12-21_v0.1.16.zip

@@ -3,7 +3,7 @@
 [![Simulation du primaire](https://github.com/nephilim667/Stove-Regulation/actions/workflows/simulator.yml/badge.svg?branch=main)](https://github.com/nephilim667/Stove-Regulation/actions/workflows/simulator.yml)
 [![Validation du compacteur](https://github.com/nephilim667/Stove-Regulation/actions/workflows/compactor.yml/badge.svg?branch=main)](https://github.com/nephilim667/Stove-Regulation/actions/workflows/compactor.yml)
 
-**Trois modules Shelly pilotent le chauffage principal d’une maison équipée d’un poêle bouilleur à bois, d’un ballon tampon de 700 litres et de radiateurs.**
+**Trois modules Shelly pilotent le chauffage principal d’une maison équipée d’un poêle bouilleur à bois, d’un ballon tampon de 500 litres et de radiateurs.**
 
 [Schéma hydraulique](#circuit-hydraulique-simplifié) · [Architecture logicielle](#trois-responsabilités-locales) · [Tests et limites](#validation-et-limites-actuelles) · [Documentation](#documentation)
 
@@ -44,6 +44,8 @@ Au 26 décembre 2026, les deux workflows ont validé [316 tests du primaire](htt
 ### Circuit hydraulique simplifié
 
 ![Le départ chaud du poêle se divise vers le ballon et la V3V. La vanne mélange la dérivation chaude et le retour du ballon vers le poêle. Les radiateurs ont leur propre boucle sur le ballon.](./Documentations/figures/Circuit_hydraulique_FR.png)
+
+Le volume total d’eau de l’installation est estimé à **700 L** en additionnant les volumes du ballon tampon (**500 L**), des tuyauteries de transport, des radiateurs et du bouilleur.
 
 **Circuit primaire.** Le départ chaud du poêle rejoint le ballon tampon. Une dérivation en amont du ballon alimente la vanne trois voies (V3V). La vanne mélange l’eau chaude de cette dérivation avec l’eau qui revient du ballon. La sortie mélangée rejoint le poêle.
 
@@ -118,7 +120,7 @@ Depuis B5.4.6.2, le primaire déclenche le mode critique dès **90 °C sur le d�
 
 Depuis B5.7.1, le seuil de stagnation par défaut est de **4 °C**. Le moteur d’extinction propose l’arrêt automatique en fonctionnement nominal. Une reprise thermique peut interrompre l’observation ou l’un des quatre paliers. Si l’immunité de démarrage empêche l’arrêt à la fin du dernier palier, la progression est conservée. Le moteur réévalue ensuite les conditions. Une demande d’arrêt acceptée active le verrou d’extinction.
 
-La fermeture progressive de la V3V vise à réduire l’inertie liée au ballon de 700 L. Le banc vérifie l’effet d’une reprise de pente imposée à chacun des quatre paliers. La réponse hydraulique à la fermeture reste à mesurer.
+La fermeture progressive de la V3V vise à réduire la contribution du ballon de 500 L à l’inertie du circuit primaire. Le volume total de 700 L ne suffit pas à déterminer la quantité d’eau qui participe aux échanges à chaque palier. Le banc vérifie l’effet d’une reprise de pente imposée à chacun des quatre paliers. La réponse hydraulique à la fermeture reste à mesurer.
 
 ### Ce que signifie « en marche »
 
@@ -228,10 +230,10 @@ Pour reproduire la revue de l’itération .8, utiliser [Primary v2.1.3.js à ce
 | Banc de simulation | [Architecture et flux](./Documentations/Simulator/Simulator_Architecture_et_flux_v0.1.0_FR.pdf) | [Scénarios et limites](./Documentations/Simulator/Suivi_Simulator.md) |
 | Compacteur | [Architecture et flux](./Documentations/Compactor/Compactor_Architecture_et_flux_v0.1.0_FR.pdf) | [Conception et mesures](./Documentations/Compactor/Suivi_Compactor.md) |
 
-### Primaire • Édition 0.1.19 du 24 décembre 2026
+### Primaire • Édition 0.1.20 du 26 décembre 2026
 
-- [Architecture et flux de décision](./Documentations/Primary/Primary_Architecture_et_flux_v0.1.19_FR.pdf) — 138 pages. Les fiches A50 à A52 détaillent le signal d’urgence, les commandes MQTT et la qualification sur Shelly. Le circuit et la V3V restent en R6 et R7.
-- [Cahier mathématique](./Documentations/Primary/Primary_Cahier_mathematique_v0.1.19_FR.pdf) — 62 pages. Les fiches C44 à C46 expliquent le calcul du signal, la calibration électrique et la mémoire JavaScript.
+- [Architecture et flux de décision](./Documentations/Primary/Primary_Architecture_et_flux_v0.1.20_FR.pdf) — 138 pages. Les fiches A50 à A52 détaillent le signal d’urgence, les commandes MQTT et la qualification sur Shelly. Le circuit et la V3V restent en R6 et R7.
+- [Cahier mathématique](./Documentations/Primary/Primary_Cahier_mathematique_v0.1.20_FR.pdf) — 62 pages. Les fiches C44 à C46 expliquent le calcul du signal, la calibration électrique et la mémoire JavaScript.
 
 Dans chaque PDF, les pages R1 à R14 présentent la référence B5.7.4.3. Les fiches historiques gardent leur numérotation. Pour la décision C33 sur les 75 °C, lire A47 et C41. Le [suivi de travail](./Documentations/Primary/Suivi_Primary.md) regroupe les diagrammes et le programme des validations terrain.
 

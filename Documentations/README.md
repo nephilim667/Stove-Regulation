@@ -1,9 +1,9 @@
 # Documentation technique
 
-## Primaire · 0.1.19
+## Primaire · 0.1.20
 
-- [Architecture et flux de décision](./Primary/Primary_Architecture_et_flux_v0.1.19_FR.pdf)
-- [Cahier mathématique](./Primary/Primary_Cahier_mathematique_v0.1.19_FR.pdf)
+- [Architecture et flux de décision](./Primary/Primary_Architecture_et_flux_v0.1.20_FR.pdf)
+- [Cahier mathématique](./Primary/Primary_Cahier_mathematique_v0.1.20_FR.pdf)
 - [Suivi de travail](./Primary/Suivi_Primary.md)
 
 ## Outils de développement

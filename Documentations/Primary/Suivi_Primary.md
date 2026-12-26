@@ -1,5 +1,9 @@
 # Suivi de travail du primaire
 
+## 26 décembre 2026 · Volumes du circuit
+
+Le volume total d’eau de l’installation est estimé à **700 L** en additionnant les volumes du ballon tampon (**500 L**), des tuyauteries de transport, des radiateurs et du bouilleur. La part de ce volume qui intervient dans les échanges thermiques dépend du régime de circulation. La correction documentaire concerne les fiches A44, A48 et C38 et ne modifie aucun réglage.
+
 ## 25 décembre 2026 · B5.8.2
 
 L’édition primaire 0.1.19 conserve ses mesures du 24 décembre. Après le correctif de `lockMsg` dans [e61737e](https://github.com/nephilim667/Stove-Regulation/commit/e61737ea9389400c5a32aa010122f47b3aa84b30), la source gagne un octet. Voir les [mesures actualisées](../Compactor/Suivi_Compactor.md) et le [protocole du banc](../Simulator/Suivi_Simulator.md). La prochaine itération B5.8.3.1 concerne la lecture du fichier source.
@@ -8,7 +12,7 @@ L’édition primaire 0.1.19 conserve ses mesures du 24 décembre. Après le cor
 
 Référence de simulation [B5.7.4.2](https://github.com/nephilim667/Stove-Regulation/blob/e6d97a46eafe5cee5dde534b988212886ac27fc5/src/Primary.js) · [Banc B5.7.4.3](https://github.com/nephilim667/Stove-Regulation/commit/37eac4787c186d4ab192356b87f03a2ecfacda2b) · [316 tests réussis dans GitHub Actions](https://github.com/nephilim667/Stove-Regulation/actions/runs/51609786619). La reprise reste simulée. La mise en production et la nouvelle interface de maintenance sont à venir.
 
-**Édition 0.1.19** · [Architecture et flux](./Primary_Architecture_et_flux_v0.1.19_FR.pdf) · [Cahier mathématique](./Primary_Cahier_mathematique_v0.1.19_FR.pdf). À chaque évolution fonctionnelle documentée, mettre les deux PDF à jour avec les diagrammes et les références du code.
+**Édition 0.1.20** · [Architecture et flux](./Primary_Architecture_et_flux_v0.1.20_FR.pdf) · [Cahier mathématique](./Primary_Cahier_mathematique_v0.1.20_FR.pdf). À chaque évolution fonctionnelle documentée, mettre les deux PDF à jour avec les diagrammes et les références du code.
 
 | Étape | Comportement vérifié sur le banc |
 | --- | --- |
@@ -156,7 +160,7 @@ flowchart TD
 
 Le primaire réévalue l’urgence et la reprise à chaque cycle. La fenêtre doit être complète pour progresser. En l’absence de dérogation, l’observation commence avec un ΔT au plus égal au seuil, une pente du corps sous le seuil de chauffe et une pente du ΔT inférieure à 0,50 °C/min. La reprise peut venir du corps, du dépassement du seuil de stagnation ou d’une hausse de plus de 0,3 °C par rapport au ΔT de référence.
 
-Avec le ballon de 700 L, la fermeture progressive vise à diminuer l’inertie hydraulique effective pour rendre la chauffe résiduelle perceptible. À 79,3 °C au départ et 77,2 °C au retour, le banc impose une hausse du corps de 0,9 °C en 170 s. Les quatre essais interrompent chacun le palier visé. La relation entre position de vanne et débit reste à mesurer.
+La fermeture progressive de la V3V vise à réduire la contribution du ballon de 500 L à l’inertie du primaire pour rendre la chauffe résiduelle perceptible. À 79,3 °C au départ et 77,2 °C au retour, le banc impose une hausse du corps de 0,9 °C en 170 s. Les quatre essais interrompent chacun le palier visé. La relation entre position de vanne et débit reste à mesurer.
 
 ### Reproduire les essais thermiques
 
