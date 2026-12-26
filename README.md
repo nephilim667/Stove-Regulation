@@ -1,31 +1,45 @@
 # Stove-Regulation
 
-**Régulation locale d’un poêle bouilleur à bois, d’un ballon tampon et d’un circuit de chauffage sur trois modules Shelly.**
+[![Simulation du primaire](https://github.com/nephilim667/Stove-Regulation/actions/workflows/simulator.yml/badge.svg?branch=main)](https://github.com/nephilim667/Stove-Regulation/actions/workflows/simulator.yml)
+[![Validation du compacteur](https://github.com/nephilim667/Stove-Regulation/actions/workflows/compactor.yml/badge.svg?branch=main)](https://github.com/nephilim667/Stove-Regulation/actions/workflows/compactor.yml)
 
-Quand faut-il arrêter le circulateur après la dernière flambée ? Trop tôt, et le bois ou les braises peuvent encore chauffer l’eau du poêle. Trop tard, et une partie de la chaleur stockée dans le ballon risque de repartir vers le poêle qui refroidit. C’est autour de cette question que le projet a évolué.
+**Trois modules Shelly pilotent le chauffage principal d’une maison équipée d’un poêle bouilleur à bois, d’un ballon tampon de 700 litres et de radiateurs.**
+
+[Schéma hydraulique](#circuit-hydraulique-simplifié) · [Architecture logicielle](#trois-responsabilités-locales) · [Tests et limites](#validation-et-limites-actuelles) · [Documentation](#documentation)
+
+## Réguler un chauffage en service
+
+**Quand arrêter le circulateur après la dernière flambée ?** Trop tôt, et les braises peuvent encore chauffer l’eau du poêle. Trop tard, et une partie de la chaleur stockée dans le ballon risque de repartir vers le poêle qui refroidit. Le feu est alimenté à la main. Le logiciel doit en suivre l’évolution à partir de trois températures mesurées sur le corps du poêle, au départ et au retour de l’eau.
+
+- **En service** — Le script historique pilote le circulateur primaire. Home Assistant enregistre les mesures et les décisions.
+- **En simulation** — Le banc Node.js exécute la nouvelle régulation du primaire, y compris les scénarios de panne du relais et de perte de communication.
+- **En développement** — Le compacteur Python analyse le fichier source. La génération du script de production et sa qualification sur Shelly restent à réaliser.
 
 > [!WARNING]
 > **Projet expérimental en cours de validation.** Les scripts et leurs réglages décrivent une installation particulière. La reprise après discordance du relais reste simulée. Les essais logiciels ne valident ni la circulation réelle de l’eau ni la sécurité de l’installation. Les protections thermiques et électriques indépendantes restent indispensables.
 
-## Genèse
+## Compétences techniques mises en œuvre
 
-J’ai commencé par automatiser le circulateur primaire pour répondre à un besoin immédiat sur le chauffage de la maison. Le feu est alimenté à la main. Le logiciel observe ses effets sur le corps du poêle et sur l’eau qui le traverse. Dans la première configuration, la vanne trois voies restait ouverte à 100 % et quelques seuils de température guidaient les décisions.
-
-Les premières courbes dans Home Assistant ont changé ma façon d’aborder le problème. J’ai découvert qu’une sonde mal placée pouvait faire apparaître une inversion thermique en pleine chauffe. J’ai donc revu la position des sondes, leur contact avec les tuyaux et leur isolation. Certaines règles écrites pour compenser les anciennes mesures sont alors devenues inutiles, voire contre-productives.
-
-Une autre difficulté est apparue après l’arrêt du circulateur. La température de départ et celle de retour pouvaient s’écarter de nouveau, puis se rapprocher pendant que le corps du poêle continuait de refroidir. Sur le graphique, cet écart formait une cloche. Un redémarrage fondé sur le seul différentiel pouvait donc se produire des heures après la flambée.
-
-J’ai introduit un verrou d’extinction, puis une observation progressive en quatre paliers. Aujourd’hui, je confronte chaque évolution aux courbes, aux journaux de décision et à ce que j’ai réellement observé dans le foyer.
-
-## Trois responsabilités locales
-
-Chaque module exécute son propre script. Les modules échangent des états sur le réseau local via les interfaces RPC de Shelly. La régulation doit continuer à fonctionner lorsque Home Assistant est indisponible.
-
-| Script | Responsabilité |
+| Domaine | Exemple dans le projet |
 | --- | --- |
-| [Primary.js](./src/Primary.js) | Mesurer le départ, le retour et le corps du poêle. Décider de la circulation primaire, suivre l’extinction et surveiller le relais et la puissance consommée. |
-| [V3V.js](./src/V3V.js) | Régler le mélange entre la recirculation locale et le circuit du ballon. Lire le palier d’extinction du primaire et adapter l’ouverture de la vanne. |
-| [Secondary.js](./src/Secondary.js) | Piloter la distribution vers les radiateurs selon les températures du ballon et l’état du primaire. |
+| Architecture logicielle et systèmes embarqués | Répartir la régulation entre [trois scripts autonomes](#trois-responsabilités-locales) et tenir compte de la mémoire disponible sur les modules Shelly. |
+| Régulation et modélisation thermique | Combiner pentes de température, écarts départ-retour et hystérésis pour [suivre une extinction en quatre paliers](#extinction-et-reprise). |
+| Instrumentation et analyse de données | Croiser les courbes Home Assistant, les relevés CSV, les journaux MQTT et les observations du foyer pour identifier les erreurs de mesure. |
+| IoT et résilience | Distinguer une commande RPC, l’état du relais et la puissance consommée. [Conserver les défauts connus](./Documentations/Primary/Suivi_Primary.md) quand une lecture échoue. |
+| Tests et simulation | Reproduire les incidents avec une horloge virtuelle, des sondes et des réponses RPC simulées dans le [banc Node.js](./simulator/primary.test.cjs). |
+| Outillage et intégration continue | Caractériser les sources avec [Python](./tools/compact.py). Automatiser les tests JavaScript, [pytest](./tests/test_compact.py) et les contrôles Ruff dans deux workflows GitHub Actions. |
+| Documentation technique | Relier les décisions de conception, les modèles mathématiques et les résultats d’essai aux [révisions étudiées](#documentation). |
+
+Au 26 décembre 2026, les deux workflows ont validé [316 tests du primaire](https://github.com/nephilim667/Stove-Regulation/actions/runs/52006649732) et [12 tests du compacteur](https://github.com/nephilim667/Stove-Regulation/actions/runs/52006649771) sur la même révision.
+
+## Du premier automatisme au banc de simulation
+
+1. **Partir des mesures.** Au départ, quelques seuils commandaient le circulateur et la vanne trois voies restait ouverte à 100 %. Une sonde mal placée faisait apparaître une inversion thermique en pleine chauffe. La correction de sa position, de son contact avec le tuyau et de son isolation a permis de revoir les règles qui compensaient cette erreur.
+2. **Expliquer un redémarrage tardif.** Après l’arrêt du circulateur, l’écart entre départ et retour pouvait augmenter puis diminuer alors que le corps du poêle continuait de refroidir. Ce phénomène suffisait à provoquer un redémarrage plusieurs heures après la flambée.
+3. **Revoir la décision d’arrêt.** Un verrou limite ces redémarrages. Pendant les quatre paliers d’observation, une reprise de la chauffe peut interrompre la séquence d’extinction et relancer la régulation.
+4. **Rejouer les incidents avant déploiement.** Le banc de simulation permet de modifier la logique et de tester les défaillances pendant que la version historique continue de chauffer la maison. Les deux workflows vérifient séparément le primaire et les outils qui préparent sa mise en production.
+
+## Installation hydraulique
 
 ### Circuit hydraulique simplifié
 
@@ -50,6 +64,16 @@ Sur cette installation, **ouvrir la vanne augmente le passage côté retour du b
 | **100 % · Ouverture totale** | La dérivation chaude est fermée. Le départ va au ballon et le retour du ballon traverse la V3V vers le poêle. |
 
 Le trait noir marque la voie fermée. Les dessins montrent les trajets idéaux du primaire. [V3V.js](./src/V3V.js) envoie la position demandée par `Cover.GoToPosition` et lit la position rapportée dans `cover.current_pos`. Une position de 30 % ne permet pas de conclure que 30 % du débit provient du ballon.
+
+## Trois responsabilités locales
+
+Chaque module exécute son propre script. Les modules échangent des états sur le réseau local via les interfaces RPC de Shelly. La régulation doit continuer à fonctionner lorsque Home Assistant est indisponible.
+
+| Script | Responsabilité |
+| --- | --- |
+| [Primary.js](./src/Primary.js) | Mesurer le départ, le retour et le corps du poêle. Décider de la circulation primaire, suivre l’extinction et surveiller le relais et la puissance consommée. |
+| [V3V.js](./src/V3V.js) | Régler le mélange entre la recirculation locale et le circuit du ballon. Lire le palier d’extinction du primaire et adapter l’ouverture de la vanne. |
+| [Secondary.js](./src/Secondary.js) | Piloter la distribution vers les radiateurs selon les températures du ballon et l’état du primaire. |
 
 ### Échanges entre les scripts
 
@@ -118,9 +142,22 @@ Le primaire conserve les défauts connus lors d’une perte de lecture. Dès 30 
 
 Le [suivi de travail du primaire](./Documentations/Primary/Suivi_Primary.md) présente les résultats des [316 tests](https://github.com/nephilim667/Stove-Regulation/actions/runs/51609786619), les diagrammes de gestion des défauts et de réarmement, et la feuille de route Home Assistant.
 
-### Prochaine étape • B5.8.3.1
+### Compacteur 0.0.2 et prochaine étape
 
-Commencer le compacteur par la lecture et la mesure de la source. Sur [e61737e](https://github.com/nephilim667/Stove-Regulation/commit/e61737ea9389400c5a32aa010122f47b3aa84b30), les essais en mémoire donnent 77 944 octets en entrée, 49 042 en L1 et 45 639 en L1 + L2. Les 316 tests passent sur chaque variante sous Node.js. Le chargement sur Shelly, la consommation mémoire et la coordination avec le Watchdog restent à qualifier. Le script historique est toujours en production.
+Le [compacteur](./tools/compact.py) vérifie l’encodage UTF-8 et relève la taille, les fins de ligne et l’empreinte SHA-256 du fichier. La prochaine étape (B5.8.3.3) introduira l’analyse JavaScript avec Acorn.
+
+Sur [e61737e](https://github.com/nephilim667/Stove-Regulation/commit/e61737ea9389400c5a32aa010122f47b3aa84b30), les essais en mémoire donnent 77 944 octets en entrée, 49 042 en L1 et 45 639 en L1 + L2. Les 316 tests passent sur chaque variante sous Node.js. Le chargement sur Shelly, la consommation mémoire et la coordination avec le Watchdog restent à qualifier. Le script historique est toujours en production.
+
+### Reproduire les contrôles du compacteur
+
+Depuis la racine du dépôt, sous PowerShell avec un environnement virtuel Python 3.13 actif, exécuter les mêmes contrôles que le [workflow du compacteur](./.github/workflows/compactor.yml).
+
+```powershell
+py -m pip install -r requirements-dev.txt
+py -m ruff check .
+py -m ruff format --check .
+py -m pytest -q tests
+```
 
 ### Historique de la revue .8
 
@@ -145,11 +182,12 @@ Les scripts dans [src/](./src/) gardent un nom stable. Chaque script indique sa 
 | --- | --- |
 | [src/](./src/) | Sources commentées du primaire, de la vanne trois voies et du secondaire |
 | [simulator/](./simulator/) | Banc Node.js, tests et scénarios exploratoires du primaire |
-| [tools/](./tools/) | Emplacement prévu pour les outils Python de compactage et de vérification |
+| [tools/](./tools/) | Compacteur Python en développement et diagnostic des sources |
+| [tests/](./tests/) | Tests pytest du compacteur |
 | [dist/](./dist/) | Destination prévue pour les scripts compactés et versionnés |
 | [Documentations/](./Documentations/) | Édition courante, suivi de travail et figures utilisées |
 | [Archives/](./Archives/) | Éditions précédentes et instantanés historiques |
-| [.github/workflows/](./.github/workflows/) | Contrôle de syntaxe des trois scripts et simulation du primaire |
+| [.github/workflows/](./.github/workflows/) | Simulation du primaire et validation indépendante du compacteur |
 
 ## Suivi des sources
 
