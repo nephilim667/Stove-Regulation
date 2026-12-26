@@ -6,9 +6,9 @@ Préparation des scripts Shelly pour la production.
 Version : 0.0.2
 """
 
-import sys
 import codecs
 import hashlib
+import sys
 from pathlib import Path
 
 # ============================================================
@@ -23,6 +23,7 @@ PRIMARY_SOURCE = SOURCE_DIR / "Primary.js"
 # Source file management
 # ============================================================
 
+
 def read_source(source_path: Path) -> bytes:
     """Read and validate a UTF-8 JavaScript source file."""
 
@@ -33,9 +34,11 @@ def read_source(source_path: Path) -> bytes:
 
     return source_bytes
 
+
 # ============================================================
 # Source file analysis
 # ============================================================
+
 
 def detect_line_endings(source_bytes: bytes) -> str:
     """Identify the line endings used by the source file."""
@@ -77,9 +80,11 @@ def display_source_info(source_path: Path, source_bytes: bytes) -> None:
     print(f"Line endings: {line_endings}")
     print(f"SHA-256     : {source_hash}")
 
+
 # ============================================================
 # Main
 # ============================================================
+
 
 def main() -> int:
     """Run the JavaScript compactor."""
@@ -106,6 +111,7 @@ def main() -> int:
     print("Status      : OK")
 
     return 0
+
 
 if __name__ == "__main__":
     sys.exit(main())
