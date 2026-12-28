@@ -144,6 +144,8 @@ def main() -> int:
         print(f"ERROR: Unable to read source file: {error}", file=sys.stderr)
         return 1
 
+    display_source_info(PRIMARY_SOURCE, source_bytes)
+
     try:
         ast, ast_size = analyze_source(source_bytes)
     except subprocess.TimeoutExpired:
@@ -160,7 +162,6 @@ def main() -> int:
     print(f"AST size    : {ast_size} bytes")
     print(f"Body nodes  : {len(ast['body'])}")
 
-    display_source_info(PRIMARY_SOURCE, source_bytes)
     print("Status      : OK")
 
     return 0
