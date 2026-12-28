@@ -3,7 +3,7 @@ Stove Regulation - JavaScript Compactor
 
 Préparation des scripts Shelly pour la production.
 
-Version : 0.0.3
+Version : 0.0.4
 """
 
 import codecs
