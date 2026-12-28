@@ -3,11 +3,13 @@ Stove Regulation - JavaScript Compactor
 
 Préparation des scripts Shelly pour la production.
 
-Version : 0.0.4
+Version : 0.0.5
 """
 
 import codecs
 import hashlib
+import json
+import subprocess
 import sys
 from pathlib import Path
 
@@ -18,6 +20,8 @@ from pathlib import Path
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 SOURCE_DIR = PROJECT_ROOT / "src"
 PRIMARY_SOURCE = SOURCE_DIR / "Primary.js"
+ANALYZER_PATH = PROJECT_ROOT / "tools" / "analyze.cjs"
+ANALYSIS_TIMEOUT = 10
 
 # ============================================================
 # Source file management
@@ -82,6 +86,39 @@ def display_source_info(source_path: Path, source_bytes: bytes) -> None:
 
 
 # ============================================================
+# JavaScript analysis
+# ============================================================
+
+
+def analyze_source(source_bytes: bytes) -> tuple[dict, int]:
+    """Run Acorn and return the AST and its serialized size in bytes."""
+
+    result = subprocess.run(
+        ["node", str(ANALYZER_PATH)],
+        input=source_bytes,
+        capture_output=True,
+        timeout=ANALYSIS_TIMEOUT,
+    )
+
+    if result.returncode != 0:
+        detail = result.stderr.decode("utf-8", errors="replace").strip()
+        raise RuntimeError(detail or f"Node.js exited with code {result.returncode}")
+
+    if not result.stdout.strip():
+        raise RuntimeError("Empty response from analyzer")
+
+    try:
+        ast = json.loads(result.stdout.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError) as error:
+        raise RuntimeError("Invalid UTF-8 JSON from analyzer") from error
+
+    if not isinstance(ast, dict) or ast.get("type") != "Program" or not isinstance(ast.get("body"), list):
+        raise RuntimeError("Invalid AST structure")
+
+    return ast, len(result.stdout)
+
+
+# ============================================================
 # Main
 # ============================================================
 
@@ -106,6 +143,22 @@ def main() -> int:
     except OSError as error:
         print(f"ERROR: Unable to read source file: {error}", file=sys.stderr)
         return 1
+
+    try:
+        ast, ast_size = analyze_source(source_bytes)
+    except subprocess.TimeoutExpired:
+        print(f"ERROR: Analysis timed out after {ANALYSIS_TIMEOUT} seconds", file=sys.stderr)
+        return 1
+    except (OSError, RuntimeError) as error:
+        print(f"ERROR: JavaScript analysis failed: {error}", file=sys.stderr)
+        return 1
+
+    print("\nJavaScript analysis")
+    print("---------------------------------------")
+    print("Parser      : Acorn")
+    print(f"AST type    : {ast['type']}")
+    print(f"AST size    : {ast_size} bytes")
+    print(f"Body nodes  : {len(ast['body'])}")
 
     display_source_info(PRIMARY_SOURCE, source_bytes)
     print("Status      : OK")
