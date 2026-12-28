@@ -2,7 +2,7 @@
 
 L’[édition courante](../README.md#documentation) et le [suivi du primaire](../Documentations/Primary/Suivi_Primary.md) restent dans `Documentations/`. Les versions ci-dessous désignent les éditions de la documentation. Pour reproduire un essai, utiliser la révision du script indiquée dans le document.
 
-Chaque domaine conserve ses propres numéros d’édition. Les dossiers Simulator, Compactor, V3V et Secondary sont réservés aux futures archives. Les empreintes ci-dessous se vérifient depuis `Archives/`.
+Chaque domaine conserve ses propres numéros d’édition. Les dossiers Simulator, V3V et Secondary sont réservés aux futures archives. Les empreintes ci-dessous se vérifient depuis `Archives/`.
 
 ## Primaire
 
@@ -16,11 +16,18 @@ Chaque domaine conserve ses propres numéros d’édition. Les dossiers Simulato
 | [0.1.14](./Primary/Primary_Archives_2026-12-21_v0.1.14.zip) | 21 décembre 2026 | Architecture et flux, cahier mathématique |
 | [0.1.13](./Primary/Primary_Archives_2026-12-19_v0.1.13.zip) | 19 décembre 2026 | Archive complète d’origine, dont les deux PDF et les 39 sources Mermaid A01 à A39 |
 
+## Compacteur
+
+| Édition | Date d’archivage | Contenu |
+| --- | --- | --- |
+| [0.1.0](./Compactor/Compactor_Archives_2026-12-28_v0.1.0.zip) | 28 décembre 2026 | Guide initial de conception, avant les essais de transport sous Windows |
+
 ## Contrôle d’intégrité
 
 Les empreintes SHA-256 portent sur les fichiers ZIP avant extraction.
 
 ```text
+0e87d165071a40e7283a193108621139465ddf90a2bdeeff03d15d1142534a6f  Compactor/Compactor_Archives_2026-12-28_v0.1.0.zip
 5ec062686416828e6ce6d824bde89d077fb62bf39120e4ee236ab2c7946b9fdd  Primary/Primary_Archives_2026-12-26_v0.1.19.zip
 30dacbd77687c3a37566f7e35ee2cc64789b6e0c4352d3a97c5b41ca948ff0f6  Primary/Primary_Archives_2026-12-24_v0.1.18.zip
 df35bed0b26c636a81a1bfa08d64fec65b695c9c96a805466a988c58669ebdb1  Primary/Primary_Archives_2026-12-22_v0.1.17.zip

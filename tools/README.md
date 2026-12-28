@@ -1,6 +1,6 @@
 # Outils de préparation des scripts
 
-Ce dossier accueillera les outils Python de compactage et de vérification. Le compacteur reste à développer.
+[compact.py](./compact.py) caractérise les sources. La CI valide également Acorn 8.19.2 sous Node.js 24 dans un job distinct. Le [suivi du compacteur](../Documentations/Compactor/Suivi_Compactor.md) décrit les essais de communication sous Windows et le choix de transmettre les octets par `stdin`.
 
 Le futur outil lira les scripts commentés dans [src/](../src/) et écrira les fichiers versionnés dans [dist/](../dist/). Les sources resteront intactes. Pour le primaire, le banc de simulation devra permettre de comparer les résultats obtenus avec la source et avec le fichier compacté sur les mêmes scénarios.
 

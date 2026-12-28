@@ -144,15 +144,15 @@ Le primaire conserve les défauts connus lors d’une perte de lecture. Dès 30 
 
 Le [suivi de travail du primaire](./Documentations/Primary/Suivi_Primary.md) présente les résultats des [316 tests](https://github.com/nephilim667/Stove-Regulation/actions/runs/51609786619), les diagrammes de gestion des défauts et de réarmement, et la feuille de route Home Assistant.
 
-### Compacteur 0.0.2 et prochaine étape
+### Compacteur 0.0.3 et prochaine étape
 
-Le [compacteur](./tools/compact.py) vérifie l’encodage UTF-8 et relève la taille, les fins de ligne et l’empreinte SHA-256 du fichier. La prochaine étape (B5.8.3.3) introduira l’analyse JavaScript avec Acorn.
+Le [compacteur](./tools/compact.py) vérifie l’encodage UTF-8 et relève la taille, les fins de ligne et l’empreinte SHA-256 du fichier. La CI vérifie aussi Acorn 8.19.2 sous Node.js 24. Les [essais Windows de B5.8.3.4](./Documentations/Compactor/Suivi_Compactor.md) ont motivé le choix de transmettre la source par `stdin`. La liaison Python–Acorn reste à intégrer.
 
 Sur [e61737e](https://github.com/nephilim667/Stove-Regulation/commit/e61737ea9389400c5a32aa010122f47b3aa84b30), les essais en mémoire donnent 77 944 octets en entrée, 49 042 en L1 et 45 639 en L1 + L2. Les 316 tests passent sur chaque variante sous Node.js. Le chargement sur Shelly, la consommation mémoire et la coordination avec le Watchdog restent à qualifier. Le script historique est toujours en production.
 
 ### Reproduire les contrôles du compacteur
 
-Depuis la racine du dépôt, sous PowerShell avec un environnement virtuel Python 3.13 actif, exécuter les mêmes contrôles que le [workflow du compacteur](./.github/workflows/compactor.yml).
+Depuis la racine du dépôt, sous PowerShell avec un environnement virtuel Python 3.13 actif, reproduire les contrôles Python du [workflow du compacteur](./.github/workflows/compactor.yml).
 
 ```powershell
 py -m pip install -r requirements-dev.txt
@@ -225,10 +225,10 @@ Pour reproduire la revue de l’itération .8, utiliser [Primary v2.1.3.js à ce
 
 [Index des documents](./Documentations/README.md) · [Archives par domaine](./Archives/README.md)
 
-| Domaine | Guide 0.1.0 | Suivi |
+| Domaine | Guide courant | Suivi |
 | --- | --- | --- |
-| Banc de simulation | [Architecture et flux](./Documentations/Simulator/Simulator_Architecture_et_flux_v0.1.0_FR.pdf) | [Scénarios et limites](./Documentations/Simulator/Suivi_Simulator.md) |
-| Compacteur | [Architecture et flux](./Documentations/Compactor/Compactor_Architecture_et_flux_v0.1.0_FR.pdf) | [Conception et mesures](./Documentations/Compactor/Suivi_Compactor.md) |
+| Banc de simulation | [Architecture et flux 0.1.0](./Documentations/Simulator/Simulator_Architecture_et_flux_v0.1.0_FR.pdf) | [Scénarios et limites](./Documentations/Simulator/Suivi_Simulator.md) |
+| Compacteur | [Architecture et flux 0.1.1](./Documentations/Compactor/Compactor_Architecture_et_flux_v0.1.1_FR.pdf) | [Conception et mesures](./Documentations/Compactor/Suivi_Compactor.md) |
 
 ### Primaire • Édition 0.1.20 du 26 décembre 2026
 

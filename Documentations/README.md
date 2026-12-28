@@ -8,10 +8,10 @@
 
 ## Outils de développement
 
-| Domaine | Guide 0.1.0 | Suivi |
+| Domaine | Guide courant | Suivi |
 | --- | --- | --- |
-| Banc de simulation | [Architecture et flux](./Simulator/Simulator_Architecture_et_flux_v0.1.0_FR.pdf) | [Scénarios et limites](./Simulator/Suivi_Simulator.md) |
-| Compacteur | [Architecture et flux](./Compactor/Compactor_Architecture_et_flux_v0.1.0_FR.pdf) | [Conception et mesures](./Compactor/Suivi_Compactor.md) |
+| Banc de simulation | [Architecture et flux 0.1.0](./Simulator/Simulator_Architecture_et_flux_v0.1.0_FR.pdf) | [Scénarios et limites](./Simulator/Suivi_Simulator.md) |
+| Compacteur | [Architecture et flux 0.1.1](./Compactor/Compactor_Architecture_et_flux_v0.1.1_FR.pdf) | [Conception et mesures](./Compactor/Suivi_Compactor.md) |
 
 ## Gestion des éditions
 
